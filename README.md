@@ -61,5 +61,18 @@ To use it in a fork, set the repository's *Settings → Pages → Source* to *Gi
 Sites that refuse GitHub's servers (Meir TV) are read there from snapshots, kept as the single commit of the
 `snapshots` branch; run `./refresh-snapshots.sh` on another computer to refresh them.
 
+The Android app on Google Play
+------------------------------
+`android/` is the app (`io.github.zvikaz.shiurim`). A release for Google Play, signed with the upload key, whose
+`keystore.properties` is kept out of the repository (raise `versionCode` in `android/app/build.gradle.kts` first):
+```shell
+SIGNING_PROPERTIES=path/to/keystore.properties android/gradlew -p android bundleRelease
+```
+The store listing is `store/` (texts in `store/listing.md`; `tools/store_assets.py` makes its graphics). With a
+Play service account, `tools/play_listing.py` uploads the listing, and `tools/play_upload.py` the bundle, as a draft:
+```shell
+PLAY_SERVICE_ACCOUNT=path/to/service-account.json uv run --with google-api-python-client --with google-auth python tools/play_upload.py
+```
+
 GitHub pauses scheduled workflows in repositories with no activity for 60 days,
 so the workflow re-enables itself on every run, which resets that timer.

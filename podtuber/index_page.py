@@ -24,6 +24,7 @@ APK = 'shiurim.apk'  # the app (android/), as built, published from static_dir
 PLAY_STORE = 'https://play.google.com/store/apps/details?id='
 POCKET_CASTS = PLAY_STORE + 'au.com.shiftyjelly.pocketcasts'
 ISSUES_URL = 'https://github.com/ZvikaZ/podtuber/issues'
+PRIVACY = 'privacy.html'  # the privacy policy (static/), which Google Play asks the app to link to
 NEW_LESSONS = 12  # how many of the newest lessons the home screen shows
 ONGOING = timedelta(days=90)  # a series with a lesson this recent is still being added to
 # an open book, with sound waves over it, in the page's colors
@@ -53,9 +54,9 @@ TEXTS = {
             '<li class="download"><a class="btn primary" href="{apk}" download>הורדת האפליקציה</a><br>'
             'פותחים את הקובץ שירד ומתקינים. אם הטלפון שואל, מאשרים התקנה ממקור זה.</li>'
             '<li>פותחים את <b>שיעורים לדרך</b> ומאזינים בטלפון. להאזנה גם ברכב, ממשיכים לשלבים הבאים:</li>'
-            '<li>פותחים את ההגדרות של Android Auto (בהגדרות הטלפון, חיפוש: Android Auto), גוללים לסוף, '
+            '<li class="sideload">פותחים את ההגדרות של Android Auto (בהגדרות הטלפון, חיפוש: Android Auto), גוללים לסוף, '
             'ולוחצים 10 פעמים על <b>גרסה</b>, עד שמופיעה הודעה על מצב מפתחים.</li>'
-            '<li>באותו מסך: בתפריט <b>⋮</b> למעלה, <b>הגדרות מפתחים</b>, ומסמנים <b>מקורות לא ידועים</b>.</li>'
+            '<li class="sideload">באותו מסך: בתפריט <b>⋮</b> למעלה, <b>הגדרות מפתחים</b>, ומסמנים <b>מקורות לא ידועים</b>.</li>'
             '<li>ברכב, האפליקציה <b>שיעורים לדרך</b> מופיעה עם שאר האפליקציות. לא מופיעה? בהגדרות Android Auto, '
             '<b>התאמה אישית של מרכז האפליקציות</b>, ומסמנים אותה.</li></ol>'
             '<form method="dialog"><button class="btn">סגירה</button></form></dialog>'),
@@ -91,7 +92,8 @@ TEXTS = {
         'share': 'שיתוף',
         'footer': ('אתר ואפליקציה לא רשמיים, שפותחו ומתוחזקים על־ידי צביקה הרמתי. '
                    'השיעורים מגיעים מ{sources}, וכל הזכויות שמורות לבעלי התוכן. '
-                   'הצעות ודיווח על בעיות: <a href="{issues}">כאן</a>.'),
+                   'הצעות ודיווח על בעיות: <a href="{issues}">כאן</a>. '
+                   '<a href="{privacy}">מדיניות פרטיות</a>.'),
         'photo_credit': 'תמונת {rav}: <a href="{url}">{credit}</a>.',
         'script': {
             'close': 'סגירה',
@@ -511,6 +513,8 @@ if (app) {
   }, true);
   // the app is here already: only how to have it in the car
   car.querySelector('.download').remove();
+  // installed from Google Play, Android Auto shows it as it is (fromPlay: of apps since it was added)
+  if (app.fromPlay && app.fromPlay()) for (const step of car.querySelectorAll('.sideload')) step.remove();
   $('car-open').textContent = TEXTS.car_instructions;
   for (const link of document.querySelectorAll('a[data-lesson]'))
     decorateLesson(link.closest('li'), link.dataset.lesson);
@@ -904,7 +908,8 @@ def write_index(podcasts, path, title, lang='he', base_url='', stale=None):
         'SORT': texts['sort'], 'SORT_NAME': texts['sort_name'], 'SORT_UPDATED': texts['sort_updated'],
         'SORT_SIZE': texts['sort_size'],
         'ITEMS': '\n'.join(items),
-        'FOOTER': ' '.join([texts['footer'].format(sources=', '.join(sources), issues=ISSUES_URL),
+        'FOOTER': ' '.join([texts['footer'].format(sources=', '.join(sources), issues=ISSUES_URL,
+                                                                 privacy=PRIVACY),
                             *photo_credits(podcasts, texts)]),
         'TEXTS': json.dumps({**texts['script'], 'groups': texts['groups']}, ensure_ascii=False),
         'LESSONS_URL': json.dumps(lessons_file),

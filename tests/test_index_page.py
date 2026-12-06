@@ -1,8 +1,9 @@
 import unittest
 from datetime import datetime, timezone
+from pathlib import Path
 from types import SimpleNamespace
 
-from podtuber.index_page import PAGE, TEXTS, about, new_lessons, photo_credits, rav_cards, rav_summary, search_entry
+from podtuber.index_page import PAGE, PRIVACY, TEXTS, about, new_lessons, photo_credits, rav_cards, rav_summary, search_entry
 
 
 class RabbiSummaryTest(unittest.TestCase):
@@ -35,6 +36,14 @@ class PhotoCreditTest(unittest.TestCase):
         podcasts = [credit, dict(credit), {'rav': 'הרב א'}]  # two series of his, and a rav of no credit
         self.assertEqual(['תמונת הרב אלישע וישליצקי: <a href="https://commons.wikimedia.org/wiki/File:HARAV_ELISHA.jpg">'
                           'צביקרי, CC BY-SA 4.0</a>.'], photo_credits(podcasts, TEXTS['he']))
+
+
+class PrivacyPolicyTest(unittest.TestCase):
+    def test_the_footer_links_to_the_privacy_policy_which_is_published(self):
+        # Google Play asks the app (which shows the site) to link to it
+        footer = TEXTS['he']['footer'].format(sources='', issues='', privacy=PRIVACY)
+        self.assertIn(f'<a href="{PRIVACY}">', footer)
+        self.assertTrue((Path(__file__).parent.parent / 'static' / PRIVACY).is_file())
 
 
 class LessonOriginTest(unittest.TestCase):

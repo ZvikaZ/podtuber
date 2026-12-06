@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,14 +7,14 @@ plugins {
 
 android {
     namespace = "io.github.zvikaz.shiurim"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "io.github.zvikaz.shiurim"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 4
-        versionName = "0.4"
+        targetSdk = 36  // Google Play's minimum for new apps and updates
+        versionCode = 5  // raised for every Google Play upload
+        versionName = "1.0"
         // the site the app browses: its catalog.json, and a file per series of its lessons (see podtuber/index_page.py)
         buildConfigField("String", "SITE_URL", "\"https://zvikaz.github.io/podtuber/\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -27,10 +29,23 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // Google Play's upload key: SIGNING_PROPERTIES names a keystore.properties file (storeFile, relative to
+        // it, storePassword, keyAlias, keyPassword), kept out of the repository. Without it, release isn't signed
+        System.getenv("SIGNING_PROPERTIES")?.let { path ->
+            val file = File(path)
+            val props = Properties().apply { file.inputStream().use { load(it) } }
+            create("release") {
+                storeFile = file.absoluteFile.parentFile.resolve(props.getProperty("storeFile"))
+                storePassword = props.getProperty("storePassword")
+                keyAlias = props.getProperty("keyAlias")
+                keyPassword = props.getProperty("keyPassword")
+            }
+        }
     }
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     buildFeatures {

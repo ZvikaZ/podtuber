@@ -18,6 +18,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -78,6 +80,8 @@ class MainActivity : Activity() {
                     open(request.url)
                     return true
                 }
+
+                override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) = updateBack()
             }
         }
         miniPlayer = makeMiniPlayer()
@@ -93,6 +97,7 @@ class MainActivity : Activity() {
         }
         setContentView(root)
         if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(BuildConfig.SITE_URL)
+        updateBack()
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
     }
 
@@ -120,6 +125,26 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         web.saveState(outState)
+    }
+
+    /**
+     * "Back" goes back in the site while it can, and leaves the app after. From Android 13 back is the callback's,
+     * registered only while there's somewhere to go back to (so leaving the app can show its predictive animation);
+     * onBackPressed isn't called at all from Android 16 (the app targets it)
+     */
+    private val backInSite: Any? by lazy {
+        if (Build.VERSION.SDK_INT >= 33) OnBackInvokedCallback { web.goBack() } else null
+    }
+    private var backRegistered = false
+
+    private fun updateBack() {
+        if (Build.VERSION.SDK_INT < 33) return
+        val callback = backInSite as OnBackInvokedCallback
+        val wanted = web.canGoBack()
+        if (wanted == backRegistered) return
+        if (wanted) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
+        else onBackInvokedDispatcher.unregisterOnBackInvokedCallback(callback)
+        backRegistered = wanted
     }
 
     @Deprecated("Deprecated in Java")
@@ -215,6 +240,11 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
+    private fun installer(): String? = runCatching {
+        if (Build.VERSION.SDK_INT >= 30) packageManager.getInstallSourceInfo(packageName).installingPackageName
+        else @Suppress("DEPRECATION") packageManager.getInstallerPackageName(packageName)
+    }.getOrNull()
+
     private fun ours(url: Uri) = url.scheme == site.scheme && url.host == site.host && url.path.orEmpty().startsWith(site.path.orEmpty())
 
     private fun open(url: Uri) {
@@ -273,6 +303,10 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun recent(): String = JSONArray(positions.recent()).toString()
+
+        /** whether the app was installed from Google Play (so Android Auto shows it without its developer settings) */
+        @JavascriptInterface
+        fun fromPlay(): Boolean = installer() == "com.android.vending"
 
         private fun lessonKey(value: String): String? {
             val series = value.substringBeforeLast('/', "")
