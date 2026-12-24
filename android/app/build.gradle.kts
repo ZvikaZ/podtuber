@@ -45,19 +45,24 @@ android {
         }
     }
     // whether the app is on Google Play for all: then the site's app asks its listeners to move there (Moving.kt).
-    // Turn on only once the app's page in Google Play is public
-    val movedToPlay = false
+    // Turn on only once the app's page in Google Play is public (-PmovedToPlay=true, to try it before)
+    val movedToPlay = providers.gradleProperty("movedToPlay").getOrElse("false").toBoolean()
+    // to try the move on an emulator, which has no Google Play to say it installed the app from the site's link:
+    // -PfromSiteForTests=true makes a release build act as if it had
+    val fromSiteForTests = providers.gradleProperty("fromSiteForTests").getOrElse("false").toBoolean()
     buildTypes {
         // the site's app (the site's workflow builds debug): it moves its listeners to Google Play's
         debug {
             buildConfigField("boolean", "SITE_APP", "true")
             buildConfigField("boolean", "MOVED_TO_PLAY", "$movedToPlay")
+            buildConfigField("boolean", "FROM_SITE_FOR_TESTS", "false")
         }
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release")
             buildConfigField("boolean", "SITE_APP", "false")
             buildConfigField("boolean", "MOVED_TO_PLAY", "$movedToPlay")
+            buildConfigField("boolean", "FROM_SITE_FOR_TESTS", "$fromSiteForTests")
         }
     }
     buildFeatures {

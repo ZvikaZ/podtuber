@@ -41,7 +41,7 @@ class Moving(private val activity: Activity, private val positions: Positions, p
         if (BuildConfig.SITE_APP) {
             if (BuildConfig.MOVED_TO_PLAY && now >= state.getLong(MOVE_LATER_UNTIL, 0)) askToMove()
         } else if (!state.getBoolean(RESTORE_DONE, false) && now >= state.getLong(RESTORE_LATER_UNTIL, 0)) {
-            if (state.getBoolean(FROM_SITE, false)) askToRestore() else checkReferrer()
+            if (state.getBoolean(FROM_SITE, false) || BuildConfig.FROM_SITE_FOR_TESTS) askToRestore() else checkReferrer()
         }
     }
 
@@ -60,7 +60,7 @@ class Moving(private val activity: Activity, private val positions: Positions, p
             .setPositiveButton(R.string.moving_save) { _, _ -> save() }
             .setNegativeButton(R.string.later) { _, _ -> state.edit().putLong(MOVE_LATER_UNTIL, laterUntil()).apply() }
             .setCancelable(false)
-            .show()
+            .showAsWritten()
     }
 
     private fun save() {
@@ -92,7 +92,7 @@ class Moving(private val activity: Activity, private val positions: Positions, p
             .setMessage(R.string.moving_saved_message)
             .setPositiveButton(R.string.moving_to_play) { _, _ -> openPlay() }
             .setCancelable(false)
-            .show()
+            .showAsWritten()
     }
 
     private fun openPlay() {
@@ -134,7 +134,7 @@ class Moving(private val activity: Activity, private val positions: Positions, p
             .setNeutralButton(R.string.later) { _, _ -> state.edit().putLong(RESTORE_LATER_UNTIL, laterUntil()).apply() }
             .setNegativeButton(R.string.restore_never) { _, _ -> state.edit().putBoolean(RESTORE_DONE, true).apply() }
             .setCancelable(false)
-            .show()
+            .showAsWritten()
     }
 
     private fun choose() {
@@ -169,4 +169,10 @@ class Moving(private val activity: Activity, private val positions: Positions, p
 
     /** in the app's instrumented tests, which a dialog over the app would stop */
     private fun testing() = runCatching { Class.forName("androidx.test.platform.app.InstrumentationRegistry") }.isSuccess
+
+    /** (the theme writes a dialog's buttons in capitals: "GOOGLE PLAY") */
+    private fun AlertDialog.Builder.showAsWritten() = show().apply {
+        listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)
+            .forEach { getButton(it)?.isAllCaps = false }
+    }
 }
