@@ -1,9 +1,12 @@
+import json
+import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
-from podtuber.index_page import PAGE, PRIVACY, TEXTS, about, new_lessons, photo_credits, rav_cards, rav_summary, search_entry
+from podtuber.index_page import PAGE, PRIVACY, TEXTS, about, new_lessons, photo_credits, rav_cards, \
+    rav_summary, script_json, search_entry, split_year, write_index
 
 
 class RabbiSummaryTest(unittest.TestCase):
@@ -27,6 +30,7 @@ class RabbiSummaryTest(unittest.TestCase):
         self.assertIn('data-series="2"', cards)
         self.assertIn('data-lessons="3"', cards)
         self.assertIn('2 סדרות · 3 שיעורים', cards)
+        self.assertIn('סדרה אחת', rav_cards([('הרב א', 1, 3, None)], TEXTS['he']))
 
 
 class PhotoCreditTest(unittest.TestCase):
@@ -53,16 +57,62 @@ class LessonOriginTest(unittest.TestCase):
 
     def test_the_newest_lessons_name_the_site_theyre_from(self):
         episode = SimpleNamespace(publication_date=datetime(2026, 10, 1, tzinfo=timezone.utc), original_title='שיעור',
-                                  title='', media=SimpleNamespace(url='https://x/1.mp3'))
-        line = new_lessons([(episode, 1, 'f', about('הלכות שבת', 'הרב א', 'ערוץ מאיר'))], TEXTS['he'])
-        self.assertIn('<div class="meta">הלכות שבת · הרב א · ערוץ מאיר · ', line)
+                                  title='', media=SimpleNamespace(url='https://x/1.mp3', duration=None))
+        line, = new_lessons([(episode, 7, 'f', about('הלכות שבת', 'הרב א', 'ערוץ מאיר'))], TEXTS['he'])
+        self.assertEqual(['f/7', 'שיעור', 'הלכות שבת · הרב א · ערוץ מאיר'], line[:3])
+        self.assertEqual('https://x/1.mp3', line[-1])
 
-    def test_the_newest_lessons_can_be_shared(self):
-        episode = SimpleNamespace(publication_date=datetime(2026, 10, 1, tzinfo=timezone.utc), original_title='שיעור "א"',
-                                  title='', media=SimpleNamespace(url='https://x/1.mp3'))
-        line = new_lessons([(episode, 7, 'feed-1', 'סדרה')], TEXTS['he'])
-        self.assertIn('<button type="button" class="btn" data-share-lesson="feed-1/7" data-title="שיעור &quot;א&quot;">'
-                      'שיתוף</button>', line)
+
+class WrittenPageTest(unittest.TestCase):
+    def write(self, **series):
+        media = SimpleNamespace(url='https://x/1.mp3', duration=timedelta(minutes=40))
+        episode = SimpleNamespace(publication_date=datetime(2020, 1, 1, tzinfo=timezone.utc), original_title='א',
+                                  title='1. א', original_summary='', media=media)
+        entry = {'podcast': SimpleNamespace(episodes=[episode], image='', feed_url='https://example.com/f.rss', years='',
+                                            missing=2), 'name': 'תשעה באב', 'feed_id': 'f', 'source': 'בני דוד',
+                 'rav': 'הרב א', **series}
+        with tempfile.TemporaryDirectory() as directory:
+            write_index([entry], Path(directory) / 'index.html', 'שיעורים לדרך', base_url='https://example.com/')
+            page = (Path(directory) / 'index.html').read_text(encoding='utf8')
+            manifest = json.loads((Path(directory) / 'manifest.webmanifest').read_text(encoding='utf8'))
+        return page, manifest
+
+    def series(self, page):
+        line = page[page.index('const SERIES = ') + len('const SERIES = '):]
+        return json.loads(line[:line.index(';\nconst NEWEST')])
+
+    def test_the_site_is_named_by_its_own_name(self):
+        # it was named by its last series, when the series' names were split
+        page, manifest = self.write()
+        self.assertIn('<title>שיעורים לדרך</title>', page)
+        self.assertIn('<h1 tabindex="-1">שיעורים לדרך</h1>', page)
+        self.assertEqual('שיעורים לדרך', manifest['name'])
+
+    def test_nothing_of_the_template_is_left(self):
+        page, _ = self.write()
+        self.assertNotRegex(page, r'%[A-Z_]{3,}%')
+
+    def test_a_series_has_all_thats_shown_of_it(self):
+        series, = self.series(self.write(name='אורות · תשס"ה')[0])
+        self.assertEqual(('אורות', 'תשס"ה', 'שיעור אחד', ['40 דקות'], 'חסרים 2 שיעורים'),
+                         tuple(series[key] for key in ('title', 'year', 'count', 'facts', 'missing')))
+        self.assertEqual('pcast://example.com/f.rss', series['open'])
+
+    def test_a_name_cant_end_the_pages_script(self):
+        self.assertEqual({'a': '</script>'}, json.loads(script_json({'a': '</script>'})))
+        self.assertNotIn('</script', script_json({'a': '</script>'}))
+
+    def test_only_a_year_is_split_from_a_name(self):
+        self.assertEqual(('אגדות', 'תשס"ה'), split_year('אגדות · תשס"ה'))
+        self.assertEqual(('אגדות · חלק ב', ''), split_year('אגדות · חלק ב'))
+
+    def test_every_portrait_framed_is_there_and_its_frame_is_in_it(self):
+        from PIL import Image
+        from podtuber.presentation import PORTRAITS
+        for name, (x, y, side) in PORTRAITS.items():
+            with Image.open(Path(__file__).parent.parent / 'static' / name) as image:
+                self.assertLessEqual(x + side, 1.001, name)
+                self.assertLessEqual((y + side) * image.width, image.height + 1, name)
 
 
 class LessonDescriptionTest(unittest.TestCase):
@@ -90,7 +140,7 @@ class LessonDescriptionTest(unittest.TestCase):
 
     def test_long_addresses_in_a_description_wrap(self):
         # on a phone, a description's long addresses widened the page past the screen
-        rule = PAGE[PAGE.index('  .description {'):PAGE.index('}', PAGE.index('  .description {'))]
+        rule = PAGE[PAGE.index('\n.description {'):PAGE.index('}', PAGE.index('\n.description {'))]
         self.assertIn('overflow-wrap: anywhere', rule)
         self.assertIn('width: 100%', rule)
 

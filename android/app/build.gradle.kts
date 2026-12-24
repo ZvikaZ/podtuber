@@ -16,7 +16,9 @@ android {
         versionCode = 5  // raised for every Google Play upload
         versionName = "1.0"
         // the site the app browses: its catalog.json, and a file per series of its lessons (see podtuber/index_page.py)
-        buildConfigField("String", "SITE_URL", "\"https://zvikaz.github.io/podtuber/\"")
+        // (-PsiteUrl=http://10.0.2.2:8765/ for an emulator to browse one served by tools/preview_site.py)
+        val siteUrl = providers.gradleProperty("siteUrl").getOrElse("https://zvikaz.github.io/podtuber/")
+        buildConfigField("String", "SITE_URL", "\"$siteUrl\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

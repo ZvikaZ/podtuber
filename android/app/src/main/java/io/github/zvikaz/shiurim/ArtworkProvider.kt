@@ -23,12 +23,16 @@ class ArtworkProvider : ContentProvider() {
             Uri.parse("content://${context.packageName}.artwork/$path")
     }
 
-    override fun onCreate() = true
+    override fun onCreate(): Boolean {
+        val old = File(context!!.cacheDir, "artwork")  // the covers as they were before they were redrawn
+        if (old.exists()) Thread { old.deleteRecursively() }.start()
+        return true
+    }
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         val path = uri.path.orEmpty().removePrefix("/")
         if (!PATH.matches(path) || ".." in path) throw FileNotFoundException(path)
-        val file = File(context!!.cacheDir, "artwork/$path")
+        val file = File(context!!.cacheDir, "covers/$path")
         if (!file.exists()) {
             val connection = URL(BuildConfig.SITE_URL + path).openConnection() as HttpURLConnection
             connection.connectTimeout = 8000

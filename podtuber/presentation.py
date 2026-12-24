@@ -108,13 +108,31 @@ def years_span(dates):
     return years[0] if len(years) == 1 else f'{years[0]}–{years[-1]}'
 
 
-# artwork: the series' name, large, on the rav's color, with his name below, so that podcasts tell apart at a glance
-PALETTE = ['#1f4e79', '#7a2e39', '#2e5e4e', '#5b3f86', '#8a5a14', '#24607a', '#6b3d2e', '#3e4f7a', '#55692a',
-           '#7a3e66', '#2f6b6b', '#704f1f', '#4a3a6b', '#2d5f3a']
+# each rav's series are volumes in a cloth of his own (on the page, and in podcast apps); a new rav's is by his name
+CLOTHS = ['#1f4e5f', '#5e3342', '#2f5746', '#4a4468', '#6b4a1e', '#3b4b5c', '#5a5130', '#6a3b2c', '#28506b', '#46552f',
+          '#59405e', '#22574f']
+RAV_CLOTHS = {rav: CLOTHS[number % len(CLOTHS)] for number, rav in enumerate((
+    'הרב אורי שרקי', 'הרב יוסף קלנר', 'הרב אליעזר קשתיאל', 'הרב מוטי פרנקו', 'הרב אלישע וישליצקי', 'הרב שלמה אבינר',
+    'הרב אלי סדן', 'הרב אשר וייס', 'הרב אוהד תירוש', 'הרב יהושע צוקרמן', 'הרב אברהם שילר', 'הרב בני אייזנר',
+    'הרב יהודה סדן', 'הרב עקיבא קשתיאל', 'הרב גיורא רדלר', 'הרב יגאל לוינשטיין', 'הרב חיים וידאל'))}
 
 
 def rav_color(rav):
-    return PALETTE[int(hashlib.sha1(rav.encode()).hexdigest(), 16) % len(PALETTE)]
+    return RAV_CLOTHS.get(rav) or CLOTHS[int(hashlib.sha1(rav.encode()).hexdigest(), 16) % len(CLOTHS)]
+
+
+# the square of each portrait that's shown (its left, top and side, of the photo's width), so that the ravs' faces are
+# of about one size: the photos themselves are as they were taken
+PORTRAITS = {
+    'akiva-kashtiel.jpg': (0, 0, .95), 'eli-sadan.jpg': (.135, .1, .7), 'eliezer-kashtiel.jpg': (.12, .08, .76),
+    'elisha-wishlitzky.jpg': (.04, .02, .92), 'mordechai-franco.jpg': (.16, .12, .6), 'ohad-tirosh.jpg': (.24, .04, .6),
+    'sherki.jpg': (.04, 0, .95), 'shlomo-aviner.webp': (.36, .04, .42), 'yehoshua-zuckerman.jpg': (.06, .02, .85),
+    'yehuda-sadan.jpg': (.1, .06, .76), 'yigal-levinstein.jpg': (.15, .03, .75), 'yosef-kalner.jpg': (.04, .03, .92),
+}
+
+
+def portrait_square(path):
+    return PORTRAITS.get(Path(path).name, (0, 0, 1))
 
 
 def _shade(color, factor):
@@ -142,6 +160,11 @@ def _visual(text):
     return get_display(text, base_dir='R').translate(str.maketrans('()[]', ')(]['))
 
 
+def typeset(text):
+    """with Hebrew's own marks, for typewritten ones: תשס״ה for תשס"ה, and פרק ג׳ for פרק ג'"""
+    return re.sub("(?<=[א-ת])'(?![א-ת])", '׳', re.sub('(?<=[א-ת])"(?=[א-ת])', '״', text))
+
+
 def _wrap(draw, text, font, width):
     lines, line = [], ''
     for word in text.split():
@@ -155,41 +178,48 @@ def _wrap(draw, text, font, width):
 
 
 def make_artwork(path, name, rav, source, portrait=None):
-    """a square image: the series' name, as large as fits in up to four lines, the rav's portrait (when there is
-    one) or a band of his color, and his name and the source below"""
+    """
+    A series' cover, a square: a volume in its rav's cloth, its spine at the right (as Hebrew books'), with the series'
+    name, as large as fits in up to four lines, its year, and at the foot the rav's name, and his portrait if there's one
+    """
     from PIL import Image, ImageDraw
-    size = ART_SIZE
+    size, spine, margin = ART_SIZE, 80, 76
     color = rav_color(rav)
     image = Image.new('RGB', (size, size), color)
     draw = ImageDraw.Draw(image)
-    top = 90
+    draw.rectangle((size - spine, 0, size, size), fill=_shade(color, 0.72))
+    right, foot = size - spine - 64, size - margin
+    name = typeset(name)
+    title, year = (name.rsplit(' · ', 1) + [''])[:2] if ' · ' in name else (name, '')
+    for font_size in (168, 148, 130, 112, 96, 84, 72, 62):
+        font = _font('FrankRuhlLibre.ttf', font_size)
+        lines = _wrap(draw, title, font, right - margin)
+        fits = all(draw.textlength(_visual(line), font=font) <= right - margin for line in lines)
+        if fits and len(lines) <= 4 and len(lines) * font_size * 1.12 <= 490:
+            break
+    y = margin
+    for line in lines:
+        draw.text((right, y), _visual(line), font=font, fill='#ffffff', anchor='rt')
+        y += font_size * 1.12
+    if year:
+        draw.text((right, y + 26), _visual(year), font=_font('FrankRuhlLibre.ttf', 72), fill='#e4e8e7', anchor='rt')
+    left = margin
     if portrait and Path(portrait).is_file():
         face = Image.open(portrait).convert('RGB')
-        side = min(face.size)
-        face = face.crop(((face.width - side) // 2, 0, (face.width - side) // 2 + side, side)).resize((260, 260))
-        mask = Image.new('L', (260, 260), 0)
-        ImageDraw.Draw(mask).ellipse((0, 0, 259, 259), fill=255)
-        draw.ellipse(((size - 276) // 2, 62, (size + 276) // 2, 338), fill='#ffffff')
-        image.paste(face, ((size - 260) // 2, 70), mask)
-        top = 380
-    title, year = (name.rsplit(' · ', 1) + [''])[:2] if ' · ' in name else (name, '')
-    for font_size in (130, 112, 96, 84, 72, 62, 54):
+        x, top, side = (round(part * face.width) for part in portrait_square(portrait))
+        side = min(side, face.width - x, face.height - top)
+        face = face.crop((x, top, x + side, top + side)).resize((230, 230), Image.LANCZOS)
+        image.paste(face, (left, foot - 230))
+        left += 230 + 40
+    for font_size in (76, 68, 60, 52):
         font = _font('FrankRuhlLibre.ttf', font_size)
-        lines = _wrap(draw, title, font, size - 140)
-        height = len(lines) * font_size * 1.18
-        if len(lines) <= 4 and height <= size - top - 230:
+        lines = _wrap(draw, rav, font, right - left)
+        if len(lines) == 1:
             break
-    y = top + (size - top - 230 - height) / 2
-    for line in lines:
-        draw.text((size / 2, y), _visual(line), font=font, fill='#ffffff', anchor='mt')
-        y += font_size * 1.18
-    if year:
-        draw.text((size / 2, y + 10), _visual(year), font=_font('Heebo.ttf', 64), fill='#e6e6e6', anchor='mt')
-    draw.rectangle((0, size - 190, size, size), fill=_shade(color, 0.7))
-    draw.text((size / 2, size - 150), _visual(rav), font=_font('Heebo.ttf', 62), fill='#ffffff', anchor='mt')
-    draw.text((size / 2, size - 72), _visual(SOURCE_LABELS.get(source, source)), font=_font('Heebo.ttf', 40), fill='#d0d0d0', anchor='mt')
+    for number, line in enumerate(reversed(lines)):
+        draw.text((right, foot - number * font_size * 1.15), _visual(line), font=font, fill='#ffffff', anchor='rs')
     path.parent.mkdir(parents=True, exist_ok=True)
-    image.save(path, quality=82, optimize=True)
+    image.save(path, quality=86, optimize=True)
 
 
 def make_avatar(path, rav, size=256):
@@ -205,23 +235,23 @@ def make_avatar(path, rav, size=256):
 def make_site_images(directory, title, tagline, podcasts, ravs):
     """the site's icons (for adding it to a phone's home screen) and its link preview image (for WhatsApp and the like)"""
     from PIL import Image, ImageDraw
-    blue, paper = '#2f5d8a', '#fbfaf7'
+    cloth, paper = '#0f5450', '#eef1f0'
     for size in (180, 192, 512):
-        icon = Image.new('RGB', (size, size), blue)
+        icon = Image.new('RGB', (size, size), cloth)
         draw = ImageDraw.Draw(icon)
         k = size / 64  # the favicon's book and sound waves, drawn at this size
         draw.polygon([(10 * k, 27 * k), (21 * k, 25 * k), (32 * k, 29 * k), (43 * k, 25 * k), (54 * k, 27 * k),
                       (54 * k, 52 * k), (43 * k, 50 * k), (32 * k, 54 * k), (21 * k, 50 * k), (10 * k, 52 * k)], fill=paper)
-        draw.line([(32 * k, 29 * k), (32 * k, 54 * k)], fill=blue, width=max(1, round(2.5 * k)))
+        draw.line([(32 * k, 29 * k), (32 * k, 54 * k)], fill=cloth, width=max(1, round(2.5 * k)))
         for radius, top in ((9, 13), (14, 7)):
             draw.arc([(32 - radius) * k, top * k, (32 + radius) * k, (top + 2 * radius) * k], 200, 340, fill=paper,
                      width=max(1, round(3.5 * k)))
         icon.save(directory / f'icon-{size}.png', optimize=True)
-    image = Image.new('RGB', (1200, 630), blue)
+    image = Image.new('RGB', (1200, 630), cloth)
     draw = ImageDraw.Draw(image)
     draw.text((600, 200), _visual(title), font=_font('FrankRuhlLibre.ttf', 120), fill=paper, anchor='mm')
     for number, line in enumerate(_wrap(draw, tagline, _font('Heebo.ttf', 44), 1000)):
-        draw.text((600, 330 + number * 62), _visual(line), font=_font('Heebo.ttf', 44), fill='#dfe8f1', anchor='mm')
+        draw.text((600, 330 + number * 62), _visual(line), font=_font('Heebo.ttf', 44), fill='#d5e2df', anchor='mm')
     draw.text((600, 530), _visual(f'{podcasts} סדרות · {ravs} רבנים'), font=_font('Heebo.ttf', 40), fill=paper,
               anchor='mm')
     image.save(directory / 'og.png', optimize=True)

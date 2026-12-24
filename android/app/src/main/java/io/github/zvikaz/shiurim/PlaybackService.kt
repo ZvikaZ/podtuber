@@ -48,13 +48,16 @@ class PlaybackService : MediaLibraryService() {
     private companion object {
         const val SAVE_EVERY = 10_000L
         const val RECENT_ROOT = "recent"  // the root the system asks for to offer resuming, after a restart
-        const val SEEK = 30_000L  // back and forward, in the car's player and the notification
+        // in the phone's player, the car's and the notification: back a little, to hear again what was missed
+        const val SEEK_BACK = 10_000L
+        const val SEEK_FORWARD = 30_000L
         // the player's buttons are custom commands, even those a player command would do: Android Auto (by the
         // platform session) is only given a session's custom commands, and without a button of its own in the back
         // slot it shows "previous", which goes back to the lesson's start
         const val BACK = "back"
         const val FORWARD = "forward"
         const val NEXT = "next"
+        const val PREVIOUS = "previous"  // the lesson before (the queue has only those after the one it began with)
         const val SPEED = "speed"  // the player's speed, to the next one of SPEEDS
         const val SUBSCRIBE = "subscribe"  // a series (or the playing lesson's), to a podcast app
         const val HEARD = "heard"  // a lesson, a series, or the playing lesson
@@ -65,7 +68,7 @@ class PlaybackService : MediaLibraryService() {
         val SPEEDS = listOf(1.0f to R.drawable.ic_speed_1, 1.2f to R.drawable.ic_speed_1_2,
             1.5f to R.drawable.ic_speed_1_5, 1.8f to R.drawable.ic_speed_1_8, 2.0f to R.drawable.ic_speed_2,
             0.8f to R.drawable.ic_speed_0_8)
-        val COMMANDS = listOf(BACK, FORWARD, NEXT, SPEED, SUBSCRIBE, HEARD, UNHEARD, DISMISS)
+        val COMMANDS = listOf(BACK, FORWARD, NEXT, PREVIOUS, SPEED, SUBSCRIBE, HEARD, UNHEARD, DISMISS)
             .map { SessionCommand(it, Bundle.EMPTY) }
     }
 
@@ -94,7 +97,7 @@ class PlaybackService : MediaLibraryService() {
                 .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(), /* handleAudioFocus= */ true)
             .setHandleAudioBecomingNoisy(true)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http), LessonExtractors()))
-            .setSeekBackIncrementMs(SEEK).setSeekForwardIncrementMs(SEEK)
+            .setSeekBackIncrementMs(SEEK_BACK).setSeekForwardIncrementMs(SEEK_FORWARD)
             .build()
         player.playbackParameters = PlaybackParameters(settings.getFloat(SPEED, 1.0f))
         player.addListener(Saver())
@@ -125,7 +128,7 @@ class PlaybackService : MediaLibraryService() {
     private val settings by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
 
     /**
-     * the player's buttons: back and forward 30 seconds (rather than to the lesson's start and the next one), and
+     * the player's buttons: back 10 seconds and forward 30 (rather than to the lesson's start and the next one), and
      * in the overflow its speed, the next lesson, and adding the series to a podcast app
      */
     private fun buttons(): List<CommandButton> {
@@ -137,8 +140,8 @@ class PlaybackService : MediaLibraryService() {
         if (player.currentMediaItem == null) return listOf(playPause)  // nothing to skip in, mark or subscribe to
         return listOf(
             playPause,
-            CommandButton.Builder(CommandButton.ICON_SKIP_BACK_30).setSessionCommand(SessionCommand(BACK, Bundle.EMPTY))
-                .setDisplayName(getString(R.string.back_30)).setSlots(CommandButton.SLOT_BACK).build(),
+            CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10).setSessionCommand(SessionCommand(BACK, Bundle.EMPTY))
+                .setDisplayName(getString(R.string.back_10)).setSlots(CommandButton.SLOT_BACK).build(),
             CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_30).setSessionCommand(SessionCommand(FORWARD, Bundle.EMPTY))
                 .setDisplayName(getString(R.string.forward_30)).setSlots(CommandButton.SLOT_FORWARD).build(),
             // the speed itself as its icon, in our own font
@@ -184,6 +187,30 @@ class PlaybackService : MediaLibraryService() {
     private fun dismissButton() = CommandButton.Builder(CommandButton.ICON_QUEUE_REMOVE)
         .setSessionCommand(SessionCommand(DISMISS, Bundle.EMPTY)).setIconUri(actionIcon(R.drawable.ic_action_dismiss))
         .setDisplayName(getString(R.string.remove_continue)).setSlots(CommandButton.SLOT_OVERFLOW).build()
+
+    private var goingBackTo: String? = null
+
+    /** to the lesson before, from where it was left (playing, if this one is). Tapped again meanwhile: one more back */
+    private fun previousLesson() {
+        val playing = player.currentMediaItem?.mediaId?.takeIf { it.startsWith("lesson/") } ?: return
+        val (series, position) = Library.lessonParts(goingBackTo ?: playing)
+        if (position <= 1) return
+        val target = Library.lessonId(series, position - 1)
+        goingBackTo = target
+        save()
+        scope.launch(Dispatchers.IO) {
+            val queue = runCatching { library.previous(Library.lessonId(series, position)) }.getOrNull()
+            launch(Dispatchers.Main) {
+                if (goingBackTo != target) return@launch
+                goingBackTo = null
+                // (another lesson may have been asked for meanwhile)
+                if (queue == null || player.currentMediaItem?.mediaId != playing) return@launch
+                save()
+                player.setMediaItems(queue.lessons.map(::item), queue.start, queue.position)
+                player.prepare()
+            }
+        }
+    }
 
     /** the player's next speed (of SPEEDS), kept for next time */
     private fun nextSpeed() {
@@ -322,6 +349,7 @@ class PlaybackService : MediaLibraryService() {
                 BACK -> player.seekBack()
                 FORWARD -> player.seekForward()
                 NEXT -> player.seekToNextMediaItem()
+                PREVIOUS -> previousLesson()
                 SPEED -> nextSpeed()
                 SUBSCRIBE -> {
                     // a series or lesson in a list, or the lesson playing
@@ -466,6 +494,7 @@ class PlaybackService : MediaLibraryService() {
             })
             extras.putDouble(MediaConstants.EXTRAS_KEY_COMPLETION_PERCENTAGE, progress.fraction)
         }
+        if (node.about.isNotEmpty()) extras.putString(ABOUT, node.about)
         val commands = buildList {
             if (node.series != null) add(SUBSCRIBE)
             if (node.id.startsWith("lesson/") || node.id.startsWith("series/"))

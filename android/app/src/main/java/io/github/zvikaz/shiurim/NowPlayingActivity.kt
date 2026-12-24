@@ -3,23 +3,23 @@ package io.github.zvikaz.shiurim
 import android.app.Activity
 import android.content.ComponentName
 import android.content.res.ColorStateList
-import android.graphics.BitmapFactory
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
+import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
-import android.widget.Space
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -28,8 +28,6 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
-import java.util.Locale
-import kotlin.math.roundToInt
 
 /** The phone's full spoken-word player. Browsing stays in the WebView; listening has a native, stable home. */
 @UnstableApi
@@ -45,10 +43,14 @@ class NowPlayingActivity : Activity() {
     private lateinit var seek: SeekBar
     private lateinit var play: ImageButton
     private lateinit var speed: TextView
+    private lateinit var previous: ImageButton
+    private lateinit var next: ImageButton
     private lateinit var heard: TextView
+    private lateinit var details: TextView
+    private lateinit var heardIcon: ImageView
     private val positions by lazy { Positions(getSharedPreferences("positions", MODE_PRIVATE)) }
     private var seeking = false
-    private var artworkId = ""
+    private val wide get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     private val tick = object : Runnable {
         override fun run() {
             updateProgress(controller)
@@ -58,8 +60,6 @@ class NowPlayingActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(47, 93, 138)
-        window.navigationBarColor = Color.rgb(251, 250, 247)
         setContentView(makePlayer())
     }
 
@@ -85,48 +85,44 @@ class NowPlayingActivity : Activity() {
     }
 
     private fun makePlayer(): View {
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(24), dp(12), dp(24), dp(24))
+        val width = resources.configuration.screenWidthDp
+        val height = resources.configuration.screenHeightDp
+        // all of the player in one screen; a small one, or of large letters, scrolls
+        val side = if (wide) minOf(height - 72, width * 2 / 5) else minOf(width - 96, height * 2 / 5, 420)
+
+        val close = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_down)
+            background = ripple()
+            contentDescription = getString(R.string.close_player)
+            setOnClickListener { finish() }
         }
-        val toolbar = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(action(getString(R.string.close_player)) { finish() },
-                LinearLayout.LayoutParams(dp(72), dp(48)))
-            addView(label(getString(R.string.now_playing), 18f, Color.rgb(29, 28, 26), Typeface.BOLD).apply {
-                gravity = Gravity.CENTER
-            }, LinearLayout.LayoutParams(0, dp(48), 1f))
-            addView(Space(this@NowPlayingActivity), LinearLayout.LayoutParams(dp(72), dp(48)))
+        artwork = cover()
+        title = label(if (wide) 22f else 26f, R.color.text, R.font.frank_ruhl_600, if (wide) 2 else 4).apply {
+            ViewCompat.setAccessibilityHeading(this, true)
         }
-        artwork = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            setImageResource(R.mipmap.ic_launcher)
-            background = rounded(Color.rgb(237, 242, 247), 20)
-            clipToOutline = true
-            elevation = dp(3).toFloat()
-        }
-        title = label(getString(R.string.no_lesson), 23f, Color.rgb(29, 28, 26), Typeface.BOLD).apply {
-            gravity = Gravity.CENTER
-            maxLines = 3
-        }
-        subtitle = label("", 16f, Color.rgb(89, 86, 80)).apply {
-            gravity = Gravity.CENTER
-            maxLines = 2
-        }
-        elapsed = label("0:00", 14f, Color.rgb(89, 86, 80)).apply { gravity = Gravity.START }
-        duration = label("0:00", 14f, Color.rgb(89, 86, 80)).apply { gravity = Gravity.END }
+        subtitle = label(17f, R.color.text, R.font.heebo_400, 2)
+        details = label(15f, R.color.muted, R.font.heebo_400, 1)
+        elapsed = label(15f, R.color.muted, R.font.heebo_400, 1)
+        duration = label(15f, R.color.muted, R.font.heebo_400, 1)
+        for (time in listOf(elapsed, duration)) time.fontFeatureSettings = "tnum"
+        duration.gravity = Gravity.END
+        duration.textAlignment = View.TEXT_ALIGNMENT_VIEW_END
         seek = SeekBar(this).apply {
             max = 1000
+            keyProgressIncrement = 10
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            progressTintList = ColorStateList.valueOf(Color.rgb(47, 93, 138))
-            thumbTintList = ColorStateList.valueOf(Color.rgb(47, 93, 138))
+            progressTintList = ColorStateList.valueOf(getColor(R.color.accent))
+            progressBackgroundTintList = ColorStateList.valueOf(getColor(R.color.control))
+            thumbTintList = ColorStateList.valueOf(getColor(R.color.accent))
+            contentDescription = getString(R.string.position)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onStartTrackingTouch(seekBar: SeekBar) { seeking = true }
                 override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                    if (fromUser) controller?.duration?.takeIf { it > 0 }?.let {
-                        elapsed.text = time(it * progress / 1000)
-                    }
+                    val total = controller?.duration?.takeIf { it > 0 } ?: return
+                    if (!fromUser) return
+                    elapsed.text = clock(total * progress / 1000)
+                    // by a screen reader or a keyboard, which don't touch it, and so never let go of it
+                    if (!seeking) controller?.seekTo(total * progress / 1000)
                 }
                 override fun onStopTrackingTouch(seekBar: SeekBar) {
                     controller?.duration?.takeIf { it > 0 }?.let { controller?.seekTo(it * seekBar.progress / 1000) }
@@ -134,71 +130,157 @@ class NowPlayingActivity : Activity() {
                 }
             })
         }
-        play = primaryAction {
-            controller?.let { if (it.isPlaying) it.pause() else it.play() }
+        play = playButton(76) { controller?.let { if (it.isPlaying) it.pause() else it.play() } }
+        speed = label(17f, R.color.text, R.font.heebo_600, 1).apply {
+            gravity = Gravity.CENTER
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
+            background = ripple()
+            asButton { command("speed") }
         }
-        speed = control("1×") { command("speed") }
-        val back = control("↶\n30") { controller?.seekBack() }
-        val forward = control("↷\n30") { controller?.seekForward() }
-        val next = control(getString(R.string.next_short)) { controller?.seekToNextMediaItem() }
-        heard = action(getString(R.string.mark_heard)) { toggleHeard() }
-        val subscribe = action(getString(R.string.subscribe_short)) { command("subscribe") }
-        val shareLesson = action(getString(R.string.share)) {
-            val id = controller?.currentMediaItem?.mediaId.orEmpty()
-            if (id.startsWith("lesson/")) share(this, title.text.toString(), lessonPage(id))
+        previous = toLesson(R.drawable.ic_previous, R.string.previous_lesson) { command("previous") }
+        next = toLesson(R.drawable.ic_next, R.string.next_lesson) { controller?.seekToNextMediaItem() }
+        val controls = row(Gravity.CENTER_VERTICAL).apply {
+            clipChildren = false
+            addView(previous, weighted())
+            addView(skip(R.drawable.ic_skip_back, "10", R.string.back_10) { controller?.seekBack() }, weighted())
+            addView(play, LinearLayout.LayoutParams(dp(76), dp(76)).apply { marginStart = dp(6); marginEnd = dp(6) })
+            addView(skip(R.drawable.ic_skip_forward, "30", R.string.forward_30) { controller?.seekForward() }, weighted())
+            addView(next, weighted())
+        }
+        heard = label(14f, R.color.text, R.font.heebo_500, 2)
+        heardIcon = ImageView(this)
+        val actions = row(Gravity.TOP).apply {
+            addView(action(heardIcon, R.drawable.ic_check, heard, R.string.mark_heard) { toggleHeard() }, columns())
+            addView(action(ImageView(context), R.drawable.ic_share, label(14f, R.color.text, R.font.heebo_500, 2), R.string.share) {
+                val id = controller?.currentMediaItem?.mediaId.orEmpty()
+                if (id.startsWith("lesson/")) share(this@NowPlayingActivity, title.text.toString(), lessonPage(id))
+            }, columns())
+            addView(action(ImageView(context), R.drawable.ic_add, label(14f, R.color.text, R.font.heebo_500, 2),
+                R.string.subscribe_short) { command("subscribe") }, columns())
         }
 
-        content.addView(toolbar)
-        content.addView(artwork, LinearLayout.LayoutParams(dp(292), dp(292)).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            topMargin = dp(12)
-            bottomMargin = dp(24)
-        })
-        content.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        content.addView(subtitle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = dp(6)
-            bottomMargin = dp(16)
-        })
-        content.addView(seek, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)))
-        content.addView(LinearLayout(this).apply {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            addView(elapsed, LinearLayout.LayoutParams(0, dp(28), 1f))
-            addView(duration, LinearLayout.LayoutParams(0, dp(28), 1f))
-        })
-        content.addView(LinearLayout(this).apply {
-            gravity = Gravity.CENTER
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            addView(speed, weighted())
-            addView(back, weighted())
-            addView(play, LinearLayout.LayoutParams(dp(68), dp(68)).apply { marginStart = dp(8); marginEnd = dp(8) })
-            addView(forward, weighted())
-            addView(next, weighted())
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(84)).apply { topMargin = dp(8) })
-        content.addView(LinearLayout(this).apply {
-            gravity = Gravity.CENTER
-            addView(heard, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
-            addView(shareLesson, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6); marginEnd = dp(6) })
-            addView(subscribe, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6) })
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)).apply { topMargin = dp(12) })
-        return ScrollView(this).apply {
-            setBackgroundColor(Color.rgb(251, 250, 247))
-            isFillViewport = true
-            addView(content)
+            clipChildren = false  // (the bar's dot, at its ends, is past the words' edge)
+            addView(title, fullWidth())
+            addView(subtitle, fullWidth(8))
+            addView(details, fullWidth(2))
+            // (the bar's own padding, taken back: it's as wide as the words)
+            addView(seek, fullWidth(if (wide) 8 else 18).apply { marginStart = -dp(12); marginEnd = -dp(12) })
+            addView(row(Gravity.CENTER_VERTICAL).apply {
+                addView(elapsed, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(speed, LinearLayout.LayoutParams(dp(72), dp(48)))
+                addView(duration, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            }, fullWidth())
+            addView(controls, fullWidth(if (wide) 0 else 6))
+            addView(actions, fullWidth(if (wide) 12 else 22).apply { marginStart = -dp(4); marginEnd = -dp(4) })
         }
+        val content = LinearLayout(this).apply {
+            clipChildren = false
+            clipToPadding = false
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPaddingRelative(dp(if (wide) 8 else 24), dp(if (wide) 12 else 0), dp(24), dp(if (wide) 12 else 20))
+            if (wide) {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(artwork, LinearLayout.LayoutParams(dp(side), dp(side)).apply { marginEnd = dp(32) })
+                addView(panel, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            } else {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                addView(artwork, LinearLayout.LayoutParams(dp(side), dp(side)).apply { topMargin = dp(4); bottomMargin = dp(26) })
+                addView(panel, LinearLayout.LayoutParams(if (width > 600) dp(520) else ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+        }
+        return LinearLayout(this).apply {
+            orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setBackgroundColor(getColor(R.color.background))
+            addView(close, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(12); topMargin = dp(4) })
+            addView(ScrollView(context).apply {
+                isFillViewport = true
+                addView(content)
+            }, if (wide) LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                else LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
+                val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                WindowInsetsCompat.CONSUMED
+            }
+        }
+    }
+
+    private fun row(gravity: Int) = LinearLayout(this).apply {
+        this.gravity = gravity
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+    }
+
+    /** to the lesson before or after */
+    private fun toLesson(icon: Int, description: Int, click: () -> Unit) = ImageButton(this).apply {
+        setImageResource(icon)
+        background = ripple()
+        contentDescription = getString(description)
+        setOnClickListener { click() }
+    }
+
+    private fun enable(button: View, enabled: Boolean) {
+        button.isEnabled = enabled
+        button.alpha = if (enabled) 1f else 0.35f
+    }
+
+    /** a jump back or forward: its arrow, with the seconds in it */
+    private fun skip(icon: Int, seconds: String, description: Int, click: () -> Unit) = FrameLayout(this).apply {
+        addView(ImageView(context).apply { setImageResource(icon) },
+            FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER))
+        addView(label(13f, R.color.text, R.font.heebo_600, 1).apply {
+            text = seconds
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f)  // (it's a part of the icon)
+            translationY = dp(1).toFloat()
+            includeFontPadding = false
+        }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        contentDescription = getString(description)
+        background = ripple()
+        asButton(click)
+    }
+
+    /** an action on the lesson: its icon, and its name below (beside it, where there's little height) */
+    private fun action(image: ImageView, icon: Int, name: TextView, text: Int, click: () -> Unit) = LinearLayout(this).apply {
+        orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+        gravity = if (wide) Gravity.CENTER else Gravity.CENTER_HORIZONTAL
+        minimumHeight = dp(if (wide) 48 else 72)
+        if (wide) setPadding(dp(8), dp(4), dp(8), dp(4)) else setPadding(dp(4), dp(12), dp(4), dp(10))
+        background = rounded(R.color.raised, 10)
+        foreground = ripple(borderless = false)
+        clipToOutline = true
+        image.setImageResource(icon)
+        name.setText(text)
+        name.gravity = Gravity.CENTER
+        name.textAlignment = View.TEXT_ALIGNMENT_CENTER
+        addView(image, LinearLayout.LayoutParams(dp(24), dp(24)))
+        addView(name, if (wide) LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { marginStart = dp(8) } else fullWidth(4))
+        asButton(click)
     }
 
     private fun update(player: Player) {
         val metadata = player.mediaMetadata
-        title.text = metadata.title ?: getString(R.string.no_lesson)
-        subtitle.text = metadata.artist ?: metadata.subtitle ?: ""
+        title.text = metadata.title?.let(::typeset) ?: getString(R.string.no_lesson)
+        subtitle.text = about(metadata)
+        details.text = metadata.subtitle?.let(::typeset)?.takeIf { it != subtitle.text.toString() } ?: ""
         play.setImageResource(if (player.isPlaying) R.drawable.ic_pause else R.drawable.ic_play_rtl)
         play.contentDescription = getString(if (player.isPlaying) R.string.pause else R.string.play)
         speed.text = speedText(player.playbackParameters.speed)
+        speed.contentDescription = getString(R.string.speed, player.playbackParameters.speed)
         val id = player.currentMediaItem?.mediaId.orEmpty()
+        enable(previous, id.startsWith("lesson/") && Library.lessonParts(id).second > 1)
+        enable(next, player.hasNextMediaItem())
         val isHeard = id.startsWith("lesson/") && positions.progress(Library.lessonKey(id))?.finished == true
         heard.text = getString(if (isHeard) R.string.mark_unheard else R.string.mark_heard)
+        heardIcon.setImageResource(if (isHeard) R.drawable.ic_checked else R.drawable.ic_check)
         updateProgress(player)
-        loadArtwork(id, metadata.artworkUri)
+        artwork.load(metadata.artworkUri)
     }
 
     private fun updateProgress(player: Player?) {
@@ -206,20 +288,10 @@ class NowPlayingActivity : Activity() {
         val total = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0
         if (!seeking) {
             seek.progress = if (total > 0) (player.currentPosition * 1000 / total).toInt() else 0
-            elapsed.text = time(player.currentPosition)
+            elapsed.text = clock(player.currentPosition)
         }
-        duration.text = if (total > 0) time(total) else "—:—"
-    }
-
-    private fun loadArtwork(id: String, uri: android.net.Uri?) {
-        if (id == artworkId) return
-        artworkId = id
-        artwork.setImageResource(R.mipmap.ic_launcher)
-        if (uri == null) return
-        Thread {
-            val bitmap = runCatching { contentResolver.openInputStream(uri)?.use(BitmapFactory::decodeStream) }.getOrNull()
-            runOnUiThread { if (artworkId == id && bitmap != null) artwork.setImageBitmap(bitmap) }
-        }.start()
+        duration.text = if (total > 0) clock(total) else "—:—"
+        ViewCompat.setStateDescription(seek, getString(R.string.position_of, elapsed.text, duration.text))
     }
 
     private fun command(action: String) {
@@ -234,59 +306,11 @@ class NowPlayingActivity : Activity() {
             .addListener({ runOnUiThread { controller?.let(::update) } }, MoreExecutors.directExecutor())
     }
 
-    private fun control(text: String, click: () -> Unit) = action(text, click).apply {
-        textSize = 16f
-        background = null
-    }
-
-    private fun primaryAction(click: () -> Unit) = ImageButton(this).apply {
-        setImageResource(R.drawable.ic_play_rtl)
-        scaleType = ImageView.ScaleType.CENTER
-        setPadding(0, 0, 0, 0)
-        background = rounded(Color.rgb(47, 93, 138), 34)
-        isClickable = true
-        isFocusable = true
-        setOnClickListener { click() }
-    }
-
-    private fun action(text: String, click: () -> Unit) = TextView(this).apply {
-        this.text = text
-        textSize = 15f
-        setTextColor(Color.rgb(47, 93, 138))
-        gravity = Gravity.CENTER
-        isClickable = true
-        isFocusable = true
-        setPadding(dp(6), dp(4), dp(6), dp(4))
-        background = GradientDrawable().apply {
-            setColor(Color.TRANSPARENT)
-            setStroke(dp(1), Color.rgb(228, 225, 218))
-            cornerRadius = dp(12).toFloat()
-        }
-        setOnClickListener { click() }
-    }
-
-    private fun label(text: String, size: Float, color: Int, style: Int = Typeface.NORMAL) = TextView(this).apply {
-        this.text = text
-        textSize = size
-        setTextColor(color)
-        typeface = Typeface.create(Typeface.DEFAULT, style)
-    }
-
     private fun weighted() = LinearLayout.LayoutParams(0, dp(60), 1f)
-    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radius).toFloat()
+    private fun columns() = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
+        marginStart = dp(4)
+        marginEnd = dp(4)
     }
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-    private fun time(milliseconds: Long): String {
-        val seconds = (milliseconds.coerceAtLeast(0) / 1000).toInt()
-        return if (seconds >= 3600) String.format(Locale.getDefault(), "%d:%02d:%02d", seconds / 3600,
-            seconds / 60 % 60, seconds % 60)
-        else String.format(Locale.getDefault(), "%d:%02d", seconds / 60, seconds % 60)
-    }
-
-    private fun speedText(value: Float): String {
-        val tenths = (value * 10).roundToInt()
-        return if (tenths % 10 == 0) "${tenths / 10}×" else "${tenths / 10}.${tenths % 10}×"
-    }
+    private fun fullWidth(top: Int = 0) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
 }

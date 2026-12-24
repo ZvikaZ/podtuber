@@ -6,9 +6,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -23,7 +21,6 @@ import android.window.OnBackInvokedDispatcher
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -40,6 +37,7 @@ import com.google.common.util.concurrent.MoreExecutors
 import org.json.JSONArray
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 
 /**
  * The app on the phone is the site itself. Its pages open here; any other link (a podcast app's, to add a series
@@ -50,6 +48,8 @@ import androidx.core.view.WindowInsetsCompat
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var miniPlayer: LinearLayout
+    private lateinit var miniCover: ImageView
+    private lateinit var underBars: View  // behind the phone's navigation bar
     private lateinit var miniTitle: TextView
     private lateinit var miniSubtitle: TextView
     private lateinit var miniPlay: ImageButton
@@ -84,16 +84,22 @@ class MainActivity : Activity() {
                 override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) = updateBack()
             }
         }
+        web.setBackgroundColor(getColor(R.color.background))  // (until the page is drawn)
         miniPlayer = makeMiniPlayer()
+        underBars = View(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(getColor(R.color.background))
             addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-            addView(miniPlayer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(76)))
+            addView(miniPlayer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(underBars, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0))
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(0, bars.top, 0, bars.bottom)
-            insets
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+                or WindowInsetsCompat.Type.ime())
+            view.setPadding(bars.left, bars.top, bars.right, 0)
+            underBars.layoutParams = underBars.layoutParams.apply { height = bars.bottom }
+            WindowInsetsCompat.CONSUMED  // the page is within them already
         }
         setContentView(root)
         if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(BuildConfig.SITE_URL)
@@ -153,92 +159,68 @@ class MainActivity : Activity() {
         else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
-    /** A persistent, useful entry to the full player instead of Media3's context-free rectangular control strip. */
+    /** what's playing, always in view: its cover and name, which open the full player, and play or pause */
     private fun makeMiniPlayer(): LinearLayout {
-        miniTitle = label(16f, Color.rgb(29, 28, 26), Typeface.BOLD).apply { maxLines = 1 }
-        miniSubtitle = label(13f, Color.rgb(89, 86, 80)).apply { maxLines = 1 }
+        miniCover = cover()
+        miniTitle = label(16f, R.color.text, R.font.heebo_600, 1)
+        miniSubtitle = label(14f, R.color.muted, R.font.heebo_400, 1)
         val words = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             addView(miniTitle)
             addView(miniSubtitle)
         }
-        miniPlay = ImageButton(this).apply {
-            setImageResource(R.drawable.ic_play_rtl)
-            scaleType = ImageView.ScaleType.CENTER
-            setPadding(0, 0, 0, 0)
-            background = rounded(Color.rgb(47, 93, 138), 28f)
-            isFocusable = true
-            setOnClickListener {
-                controller?.let { player -> if (player.isPlaying) player.pause() else player.play() }
-            }
-        }
+        miniPlay = playButton(48) { controller?.let { if (it.isPlaying) it.pause() else it.play() } }
         miniProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 1000
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(47, 93, 138))
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(228, 225, 218))
+            progressTintList = ColorStateList.valueOf(getColor(R.color.accent))
+            progressBackgroundTintList = ColorStateList.valueOf(getColor(R.color.control))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+        val open = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(16), dp(7), dp(12), dp(5))
-            addView(TextView(this@MainActivity).apply {
-                text = "☊"
-                textSize = 25f
-                gravity = Gravity.CENTER
-                setTextColor(Color.rgb(47, 93, 138))
-                contentDescription = getString(R.string.app_name)
-            }, LinearLayout.LayoutParams(dp(48), dp(48)))
-            addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
-                marginStart = dp(10)
-                marginEnd = dp(8)
-            })
-            addView(miniPlay, LinearLayout.LayoutParams(dp(52), dp(52)))
+            background = ripple(borderless = false)
+            setPaddingRelative(dp(16), dp(10), dp(4), dp(10))
+            addView(miniCover, LinearLayout.LayoutParams(dp(48), dp(48)))
+            addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12) })
+            asButton { startActivity(Intent(this@MainActivity, NowPlayingActivity::class.java)) }
+        }
+        ViewCompat.replaceAccessibilityAction(open, AccessibilityActionCompat.ACTION_CLICK, getString(R.string.open_player), null)
+        val row = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            addView(open, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(miniPlay, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(8); marginEnd = dp(16) })
         }
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(251, 250, 247))
-                setStroke(dp(1), Color.rgb(228, 225, 218))
-            }
-            elevation = dp(8).toFloat()
+            setBackgroundColor(getColor(R.color.surface))
             visibility = View.GONE
             addView(miniProgress, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)))
-            addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-            setOnClickListener { startActivity(Intent(this@MainActivity, NowPlayingActivity::class.java)) }
+            addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
     }
 
     private fun updateMiniPlayer(player: Player?) {
-        if (player == null || player.mediaItemCount == 0) {
-            miniPlayer.visibility = View.GONE
-            return
-        }
-        miniPlayer.visibility = View.VISIBLE
+        val shown = player != null && player.mediaItemCount > 0
+        miniPlayer.visibility = if (shown) View.VISIBLE else View.GONE
+        underBars.setBackgroundColor(getColor(if (shown) R.color.surface else R.color.background))
+        if (player == null || !shown) return
         val metadata = player.mediaMetadata
-        miniTitle.text = metadata.title ?: getString(R.string.app_name)
-        miniSubtitle.text = metadata.artist ?: metadata.subtitle ?: ""
+        set(miniTitle, metadata.title?.let(::typeset) ?: getString(R.string.app_name))
+        set(miniSubtitle, about(metadata))
+        miniCover.load(metadata.artworkUri)
         miniPlay.setImageResource(if (player.isPlaying) R.drawable.ic_pause else R.drawable.ic_play_rtl)
         miniPlay.contentDescription = getString(if (player.isPlaying) R.string.pause else R.string.play)
         miniProgress.progress = if (player.duration > 0) (player.currentPosition * 1000 / player.duration).toInt() else 0
     }
 
-    private fun label(size: Float, color: Int, style: Int = Typeface.NORMAL) = TextView(this).apply {
-        textSize = size
-        setTextColor(color)
-        typeface = Typeface.create(Typeface.DEFAULT, style)
-        gravity = Gravity.START
-        ellipsize = android.text.TextUtils.TruncateAt.END
+    /** (only when it's changed: it's asked twice a second, and a screen reader would say it again) */
+    private fun set(view: TextView, text: CharSequence) {
+        if (view.text.toString() != text.toString()) view.text = text
     }
-
-    private fun rounded(color: Int, radius: Float) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radius.toInt()).toFloat()
-    }
-
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private fun installer(): String? = runCatching {
         if (Build.VERSION.SDK_INT >= 30) packageManager.getInstallSourceInfo(packageName).installingPackageName
@@ -273,6 +255,11 @@ class MainActivity : Activity() {
         fun state(lesson: String): String = lessonKey(lesson)?.let { key ->
             positions.progress(key)?.let { if (it.finished) "heard" else if (it.position > 0) "started" else "" }
         }.orEmpty()
+
+        /** how much of a lesson was heard, in percents */
+        @JavascriptInterface
+        fun progress(lesson: String): Int =
+            lessonKey(lesson)?.let { positions.progress(it) }?.let { (it.fraction * 100).toInt().coerceIn(0, 100) } ?: 0
 
         @JavascriptInterface
         fun markHeard(lesson: String) = lessonKey(lesson)?.let(positions::finished) ?: Unit

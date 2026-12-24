@@ -25,6 +25,7 @@ data class Node(
     val progress: Progress? = null, val grid: Boolean = false,  // grid: its children shown as a grid
     val url: String? = null,  // a lesson's audio
     val series: String? = null,  // a series', or a lesson's: which can be added to a podcast app
+    val about: String = "",  // a lesson's series and rav, for the phone's player
     val dismissible: Boolean = false,  // this copy is an entry in Continue, and can be removed from it
 )
 
@@ -89,7 +90,7 @@ class Library(private val source: Source, private val listening: Listening, priv
 
     /**
      * playing a lesson plays its series on from it, from where it was stopped: the queue is it and the lessons after
-     * it (the car shows the queue from its top, and has no use for the lessons before: its "back" is 30 seconds)
+     * it (the car shows the queue from its top, and has no use for the lessons before: its "back" is 10 seconds)
      */
     fun queue(lessonId: String): Queue? {
         val (series, position) = lessonParts(lessonId)
@@ -153,6 +154,12 @@ class Library(private val source: Source, private val listening: Listening, priv
         return newest?.let { queue(lessonId(it.series, it.position)) }
     }
 
+    /** the lesson before this one in its series, from where it was left, and those after it; none before the first */
+    fun previous(id: String): Queue? {
+        val (series, position) = lessonParts(id)
+        return if (position > 1) queue(lessonId(series, position - 1)) else null
+    }
+
     /** the series heard lately, each at its lesson to continue: the one left in the middle, or the next */
     private fun continueListening(): List<Node> = listening.recent().mapNotNull { key ->
         val seriesId = lessonParts(key).first
@@ -211,7 +218,7 @@ class Library(private val source: Source, private val listening: Listening, priv
             val details = listOfNotNull(lesson.date.ifEmpty { null }, lesson.minutes?.let(labels.minutes)).joinToString(" · ")
             Node(lessonId(seriesId, lesson.position), "${lesson.position}. ${lesson.title}", details, art = art(series),
                 progress = progressOf(lesson.position, lesson.url), url = lesson.url,
-                series = seriesId)
+                series = seriesId, about = "${series.name} · ${series.rav}")
         }
     }
 

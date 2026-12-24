@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT))
 from podtuber.presentation import _font, _visual, make_site_images  # noqa: E402
 
 STORE = ROOT / 'store'
-BLUE, PAPER, LIGHT = '#2f5d8a', '#fbfaf7', '#dfe8f1'
+CLOTH, PAPER, LIGHT = '#0f5450', '#eef1f0', '#d5e2df'
 
 
 def screenshot(raw, path):
@@ -45,7 +45,7 @@ def main():
         icon = Image.open(Path(tmp) / 'icon-512.png').convert('RGB')
     icon.save(STORE / 'icon-512.png', optimize=True)
 
-    image = Image.new('RGB', (1024, 500), BLUE)
+    image = Image.new('RGB', (1024, 500), CLOTH)
     image.paste(icon.resize((300, 300), Image.LANCZOS), (60, 100))
     draw = ImageDraw.Draw(image)
     right = 964  # Hebrew, aligned right

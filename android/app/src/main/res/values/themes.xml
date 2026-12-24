@@ -3,7 +3,8 @@
     <style name="Theme.Shiurim" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:colorPrimary">@color/accent</item>
         <item name="android:colorAccent">@color/accent</item>
-        <item name="android:statusBarColor">@color/accent</item>
+        <item name="android:statusBarColor">@color/background</item>
+        <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowBackground">@color/background</item>
     </style>
 </resources>

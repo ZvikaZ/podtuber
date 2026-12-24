@@ -101,6 +101,15 @@ class LibraryTest {
     }
 
     @Test
+    fun `previous is the lesson before, from where it was left, and the lessons after it`() {
+        val library = library(FakeListening(mutableMapOf("a/2" to Progress(60_000, 3_000_000, false))))
+        val queue = library.previous("lesson/a/3")!!
+        assertEquals(listOf("lesson/a/2", "lesson/a/3"), queue.lessons.map { it.id })
+        assertEquals(60_000L, queue.position)
+        assertEquals(null, library.previous("lesson/a/1"))  // the first has none before it
+    }
+
+    @Test
     fun `continue lists each series heard lately at its lesson to go on from`() {
         val listening = FakeListening(
             mutableMapOf("a/1" to Progress(3_000_000, 3_000_000, true), "d/1" to Progress(5_000, 2_000_000, false)),

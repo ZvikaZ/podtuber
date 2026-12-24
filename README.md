@@ -48,6 +48,13 @@ The project is managed with [uv](https://docs.astral.sh/uv/):
 uv sync
 uv run podtuber
 ```
+The page (which is also the Android app's screen) is `podtuber/page/`: its HTML, style and script. After a run, it can be
+made again from what the run wrote to `public/`, within seconds, to see a change to it:
+```shell
+uv run python tools/preview_site.py /tmp/site
+uv run python -m http.server 8765 --directory /tmp/site
+```
+and in the app, on an emulator: `android/gradlew -p android installDebug -PsiteUrl=http://10.0.2.2:8765/`.
 
 Publishing with GitHub Pages
 ----------------------------

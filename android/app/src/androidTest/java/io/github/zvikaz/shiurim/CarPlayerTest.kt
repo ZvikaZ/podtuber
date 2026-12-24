@@ -84,7 +84,7 @@ class CarPlayerTest {
     }
 
     @Test
-    fun buttonsSkip30SecondsAndShowTheSpeed() {
+    fun buttonsSkip10SecondsBackAnd30ForwardAndShowTheSpeed() {
         // in the foreground, as with Android Auto, or Android (15) denies the player audio focus, and it won't play
         context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         connect()
@@ -105,10 +105,10 @@ class CarPlayerTest {
         assertFalse(state.extras!!.getBoolean("android.media.playback.ALWAYS_RESERVE_SPACE_FOR.ACTION_SKIP_TO_PREVIOUS", true))
         assertFalse(state.extras!!.getBoolean("android.media.playback.ALWAYS_RESERVE_SPACE_FOR.ACTION_SKIP_TO_NEXT", true))
 
-        // back: 30 seconds, not to the lesson's start
+        // back: 10 seconds, not to the lesson's start
         var before = position(state)
         controller.transportControls.sendCustomAction(action(state, "back"), null)
-        state = waitFor("back 30") { abs(position(it) - (before - 30_000)) < 3_000 }
+        state = waitFor("back 10") { abs(position(it) - (before - 10_000)) < 3_000 }
         assertEquals(controller.metadata?.description?.mediaId ?: lesson, lesson)
 
         before = position(state)
