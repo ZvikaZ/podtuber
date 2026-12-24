@@ -76,6 +76,20 @@ class LastAnswersTest(unittest.TestCase):
         self.assertEqual(['new'], site.api('rav', {'slug': 'a'})[0])
         self.assertEqual(['b'], site.api('rav', {'slug': 'b'})[0])
 
+    def test_lesson_pages_that_are_refused_have_their_audio_from_the_snapshot(self):
+        # the api answered GitHub, and then the pages didn't: 1,268 of Rav Kelner's lessons were left out
+        self.cache.section('answers')['https://site'] = {'saved': '2026-12-13', 'api': {}}
+        self.cache.section('site:audio').update({'1': 'https://media/1.mp3', '2': 'https://media/2.mp3'})
+        saver = self.site()
+        saver.cache_sections.add('site:audio')
+        saver.save_snapshot()
+
+        self.cache.data.clear()
+        site = self.site(answer(None, 429))  # asked once, and no more
+        site.find_audio('site:audio', [{'id': n, 'link': f'https://site/{n}'} for n in (1, 2, 3)], str)
+        self.assertEqual({'1': 'https://media/1.mp3', '2': 'https://media/2.mp3'}, self.cache.section('site:audio'))
+        self.assertEqual(1, site.session.get.call_count)
+
 
 class PublishedCacheTest(unittest.TestCase):
     def download(self, *results):

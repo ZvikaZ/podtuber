@@ -162,13 +162,24 @@ class WordPressSite:
         todo = [lesson for lesson in lessons if str(lesson['id']) not in audio]
         if todo:
             logger.info(f'Reading {len(todo)} lesson pages of {self.url}')
+        refused = False
         for n, lesson in enumerate(todo, 1):
+            if str(lesson['id']) in audio:  # (from the snapshot, meanwhile)
+                continue
+            if refused:  # asking on would only prolong it: the rest wait for the next run
+                break
+            response = None
             try:
                 response = self.session.get(lesson['link'], timeout=60)
                 response.raise_for_status()
                 page = html.unescape(response.text)
             except Exception as err:
                 logger.warning(f"Couldn't read {lesson['link']} (will retry next time): {err}")
+                if response is not None and response.status_code in (403, 429):
+                    # its pages are refused though its api answered: the snapshot may know their audio
+                    refused = True
+                    if snapshot := self.read_snapshot():
+                        cache.merge(snapshot[0].get('cache', {}))
                 continue
             audio[str(lesson['id'])] = extract(page)
             if n % 50 == 0:
