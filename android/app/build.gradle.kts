@@ -44,10 +44,20 @@ android {
             }
         }
     }
+    // whether the app is on Google Play for all: then the site's app asks its listeners to move there (Moving.kt).
+    // Turn on only once the app's page in Google Play is public
+    val movedToPlay = false
     buildTypes {
+        // the site's app (the site's workflow builds debug): it moves its listeners to Google Play's
+        debug {
+            buildConfigField("boolean", "SITE_APP", "true")
+            buildConfigField("boolean", "MOVED_TO_PLAY", "$movedToPlay")
+        }
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release")
+            buildConfigField("boolean", "SITE_APP", "false")
+            buildConfigField("boolean", "MOVED_TO_PLAY", "$movedToPlay")
         }
     }
     buildFeatures {
@@ -70,6 +80,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.8.1")
+    implementation("com.android.installreferrer:installreferrer:2.2")  // whether Play's app came from the site's
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")  // Android's own is a stub in JVM tests
