@@ -15,6 +15,8 @@ logger = logging.getLogger(__name__)
 
 HEAD_SIZE = 128 * 1024  # enough for the mp3's tags and first frames, from which its duration follows
 TAIL_SIZE = 512 * 1024  # enough for an mp4's index, when it's written after the audio
+RETRIES = 30
+_retries_left = RETRIES
 # each thread's session, which keeps its connections open: hosts such as Bnei David's media server stop answering
 # a client that opens new connections too often
 _local = threading.local()
@@ -53,16 +55,25 @@ def media_details(url):
 
 
 def prefetch(urls, workers=6):
-    """read the mp3s that aren't in the cache yet, and retry those that failed (which may have been temporary)"""
+    """
+    read the mp3s that aren't in the cache yet, and retry some of those that failed (which may have been temporary):
+    RETRIES a run, those tried longest ago first. Retrying them all, every run, made Bnei David refuse the run
+    """
+    global _retries_left
     known = cache.section('audio')
-    todo = [url for url in dict.fromkeys(urls) if url not in known or 'error' in known[url]]
+    urls = list(dict.fromkeys(urls))
+    failed = sorted((url for url in urls if 'error' in known.get(url, {})), key=lambda url: known[url].get('tried', 0))
+    failed = failed[:_retries_left]
+    _retries_left -= len(failed)
+    todo = [url for url in urls if url not in known] + failed
     if not todo:
         return
     logger.info(f'Reading the durations of {len(todo)} mp3s')
     with ThreadPoolExecutor(workers) as pool:
-        futures = {pool.submit(_probe, url): url for url in todo}
+        futures = {pool.submit(_probe, url, 1 if url in known else 3): url for url in todo}
         for n, future in enumerate(as_completed(futures), 1):
-            known[futures[future]] = future.result()
+            info = future.result()
+            known[futures[future]] = {**info, 'tried': int(time.time())} if 'error' in info else info
             if n % 100 == 0:
                 logger.info(f'  {n} of {len(todo)}')
                 cache.save()
@@ -74,8 +85,8 @@ def _session():
     return _local.session
 
 
-def _probe(url):
-    for attempt in range(3):
+def _probe(url, attempts=3):
+    for attempt in range(attempts):
         try:
             response = _session().get(url, headers={'Range': f'bytes=0-{HEAD_SIZE - 1}'}, timeout=30, stream=True)
             try:
@@ -105,7 +116,8 @@ def _probe(url):
             return {'size': size} if duration is None else {'size': size, 'duration': round(duration, 1)}
         except Exception as err:
             error = err
-            time.sleep(5)
+            if attempt < attempts - 1:
+                time.sleep(5)
     logger.warning(f"Couldn't read {url}: {error}")
     return {'error': str(error)}
 

@@ -47,5 +47,17 @@ class Mp4Test(unittest.TestCase):
         self.assertEqual({'size': 1937122, 'duration': 353.9}, audio_info._probe('https://example.com/a.mp3'))
 
 
+class RetriesTest(unittest.TestCase):
+    def test_a_run_retries_only_some_of_the_failed_oldest_first_and_reads_all_the_new(self):
+        known = {str(n): {'error': 'HTTP Error 500: ', 'tried': n} for n in range(50, 0, -1)}
+        with patch.object(audio_info.cache, 'data', {'audio': known}), patch.object(audio_info, '_retries_left', 3), \
+                patch('podtuber.audio_info._probe', return_value={'error': 'HTTP Error 500: '}) as probe:
+            audio_info.prefetch([*known, 'new'])
+            self.assertEqual({'1', '2', '3', 'new'}, {call.args[0] for call in probe.call_args_list})
+            probe.reset_mock()
+            audio_info.prefetch([*known])  # the run's other series: no retries are left
+            probe.assert_not_called()
+
+
 if __name__ == '__main__':
     unittest.main()

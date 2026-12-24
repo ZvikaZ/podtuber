@@ -216,7 +216,10 @@ def main():
     arguments = argparse.ArgumentParser(description='Create podcast .rss files, as config.toml says')
     arguments.add_argument('--snapshot', action='store_true',
                            help="also save snapshots of the sites that some servers can't read (see config.toml)")
-    snapshot = arguments.parse_args().snapshot
+    arguments.add_argument('--refuse-shrinking', action='store_true',
+                           help='fail if many of the published series are missing, so that they stay published')
+    arguments = arguments.parse_args()
+    snapshot = arguments.snapshot
     try:
         with open("config.toml", mode="rb") as fp:
             config = tomli.load(fp)
@@ -264,6 +267,26 @@ def main():
         'failures': failures,
         'stale': stale_sites(),  # sites read from their last answers, so without their newest lessons
     }, ensure_ascii=False, indent=1), encoding='utf8')
+    if arguments.refuse_shrinking:
+        refuse_shrinking(output_dir, config['general']['base_url'])
+
+
+MOST = 0.8  # of the published series, that a run must have for its site to replace the published one
+
+
+def refuse_shrinking(output_dir, base_url):
+    """stops a run that lost many of the published series (their sites refused it, say), before it's published"""
+    try:
+        with urllib.request.urlopen(f'{base_url.rstrip("/")}/catalog.json', timeout=60) as response:
+            published = json.load(response)['series']
+    except Exception as err:
+        logger.warning(f"Couldn't compare with the published series: {err}")
+        return
+    series = json.loads((output_dir / 'catalog.json').read_text(encoding='utf8'))['series']
+    if len(series) < len(published) * MOST:
+        sys.exit(f'This run has only {len(series)} series, of the {len(published)} published: not replacing them. '
+                 'See status.json, or the log, for the sites that failed. If they are meant to go, run the workflow '
+                 'with "allow fewer series"')
 
 
 if __name__ == '__main__':

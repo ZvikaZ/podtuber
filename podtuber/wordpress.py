@@ -22,6 +22,7 @@ def set_snapshots_url(url):
     global snapshots_url
     snapshots_url = url and url.rstrip('/') + '/'
 ANSWERS = 'answers'  # the cache's section of each site's last answers
+BUSY_WAITS = (15, 45)  # seconds, before asking again a site that answered 'too many requests'
 
 
 class WordPressSite:
@@ -29,8 +30,8 @@ class WordPressSite:
     A WordPress site's public api (/wp-json/wp/v2/), as the sites of several yeshivot are.
 
     A run that can't read the site (say, it's down, or refuses this server) uses the site's last answers instead:
-    those of the last run that could read it, kept in the cache, or those in the site's snapshot file, if it has one,
-    whichever are newer. A site that always refuses some servers (GitHub's, say) needs that file: a run elsewhere
+    those of the last run that could read it, kept in the cache, and those in the site's snapshot file, if it has one
+    (of an answer in both, the newer). A site that always refuses some servers (GitHub's, say) needs that file: a run elsewhere
     with --snapshot saves what the site answered there (and what was found about its audio).
     """
 
@@ -39,8 +40,10 @@ class WordPressSite:
         # some sites' firewalls (Cloudflare, say) turn away what doesn't look like a browser
         self.session = requests.Session(impersonate='chrome')
         self.snapshot = snapshot  # the snapshot's file name
-        self.media_host = media_host  # where the site's audio is, whose durations go into the snapshot
+        # where the site's audio is (a host, or several), whose durations go into the snapshot
+        self.media_hosts = (media_host,) if isinstance(media_host, str) else media_host or ()
         self.recorded, self.replayed, self.cache_sections = {}, None, set()
+        self.incomplete = False  # whether an answer of this run is missing: the site refused it
         self.replayed_from = None  # when this run uses the site's last answers: where they're from, and their date
         SITES.append(self)
 
@@ -48,15 +51,24 @@ class WordPressSite:
         key = f'{path}?{urlencode(sorted(params.items()))}'
         if self.replayed is None:
             try:
-                response = self.session.get(f'{self.url}/wp-json/wp/v2/{path}', params=params, timeout=60)
-                response.raise_for_status()
+                response = self.ask(path, params)
                 self.recorded[key] = response.json(), int(response.headers.get('X-WP-TotalPages', 1))
                 return self.recorded[key]
             except Exception as err:
+                self.incomplete = True
                 self.use_last_answers(err)
         if key not in self.replayed:
             raise KeyError(f"{key} isn't among {self.url}'s last answers")
         return self.replayed[key]
+
+    def ask(self, path, params):
+        for wait in (*BUSY_WAITS, None):
+            response = self.session.get(f'{self.url}/wp-json/wp/v2/{path}', params=params, timeout=60)
+            if response.status_code != 429 or wait is None or self.incomplete:  # (once it refused, it isn't waited for again)
+                response.raise_for_status()
+                return response
+            logger.info(f'{self.url} is busy; asking again in {wait} seconds')
+            time.sleep(wait)
 
     def use_last_answers(self, err):
         candidates = [(answers, 'the cache') for answers in [cache.section(ANSWERS).get(self.url)] if answers]
@@ -67,8 +79,11 @@ class WordPressSite:
         answers, where = max(candidates, key=lambda candidate: candidate[0]['saved'])
         logger.warning(f"Couldn't read {self.url} ({err}); using its answers from {where}, of {answers['saved']}")
         self.replayed_from = f"{type(err).__name__}: {err}; using its answers from {where}, of {answers['saved']}"
-        self.replayed = {key: tuple(value) for key, value in answers['api'].items()}
-        cache.merge(answers.get('cache', {}))
+        # (what the newest ones lack, from the others)
+        self.replayed = {}
+        for candidate, _ in sorted(candidates, key=lambda candidate: candidate[0]['saved']):
+            self.replayed.update({key: tuple(value) for key, value in candidate['api'].items()})
+            cache.merge(candidate.get('cache', {}))
 
     def read_snapshot(self):
         """(the snapshot, where it's from): the one saved here, or else the uploaded one"""
@@ -90,21 +105,30 @@ class WordPressSite:
         return json.loads(gzip.decompress(data).decode('utf8')), where
 
     def remember_answers(self):
-        """keep this run's answers in the cache, for runs that can't read the site"""
-        if self.replayed is None and self.recorded:
+        """
+        keep this run's answers in the cache, for runs that can't read the site: only if it has them all, as a part of
+        them would replace, or be taken for, the whole
+        """
+        if self.recorded and not self.incomplete:
             cache.section(ANSWERS)[self.url] = {'saved': now(), 'api': self.recorded}
 
     def save_snapshot(self):
-        if self.replayed is not None or not self.recorded:
-            logger.warning(f"Not saving {self.snapshot}, as {self.url} couldn't be read")
-            return
+        if self.recorded and not self.incomplete:
+            answers = {'saved': now(), 'api': self.recorded}
+        else:  # the last ones this computer had: better than none, if newer than the snapshot's
+            answers = cache.section(ANSWERS).get(self.url)
+            snapshot = self.read_snapshot()
+            if not answers or snapshot and snapshot[0]['saved'] > answers['saved']:
+                logger.warning(f"Not saving {self.snapshot}, as {self.url} couldn't be read")
+                return
         saved = {section: cache.section(section) for section in self.cache_sections}
+        # (with those that couldn't be read, or a run elsewhere would take them for new, and ask the site for them all)
         saved['audio'] = {url: info for url, info in cache.section('audio').items()
-                          if self.media_host and self.media_host in url and 'error' not in info}
+                          if any(host in url for host in self.media_hosts)}
         SNAPSHOTS_DIR.mkdir(parents=True, exist_ok=True)
         (SNAPSHOTS_DIR / self.snapshot).write_bytes(gzip.compress(json.dumps({
-            'saved': now(),
-            'api': self.recorded,
+            'saved': answers['saved'],
+            'api': answers['api'],
             'cache': saved,
         }, ensure_ascii=False, separators=(',', ':')).encode('utf8')))
         logger.info(f'Saved {SNAPSHOTS_DIR / self.snapshot}')

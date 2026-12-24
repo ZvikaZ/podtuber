@@ -8,6 +8,11 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      allow_fewer:
+        description: Allow fewer series (publish even if many of the published ones are missing)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -27,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uv run podtuber
+      - run: uv run podtuber ${{ !inputs.allow_fewer && '--refuse-shrinking' || '' }}
       # the Android app (android/), published with the site (shiurim.apk, and shiurim.apk.tree: the git tree of
       # android/ it was built from). It's built only when android/ has changed since; the app published last is
       # kept until then, and if it fails to build (the feeds are published either way)

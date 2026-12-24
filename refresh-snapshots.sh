@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Some sites (Meir TV) refuse GitHub's servers, so GitHub's runs (every 3 hours) read them from snapshots instead. This
+# Some sites (Meir TV, Bnei David) refuse GitHub's servers, so GitHub's runs (every 3 hours) read them from snapshots instead. This
 # refreshes those snapshots, from a computer the sites do serve, and pushes them to the "snapshots" branch, as its
 # one commit, replacing the last: so that old snapshots don't pile up in the repository's history. The next run
 # publishes them (or "Run workflow", in the repository's Actions tab, publishes them now).

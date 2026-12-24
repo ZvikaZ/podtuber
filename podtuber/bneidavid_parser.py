@@ -11,7 +11,9 @@ from podtuber.lessons import Lesson, SeriesParser, Topic, clean_text, plain_rav_
 from podtuber.presentation import year_of
 from podtuber.wordpress import WordPressSite
 
-SITE = WordPressSite('https://bneidavid.org')
+# (it refuses whoever asks it for much, such as GitHub's servers)
+SITE = WordPressSite('https://bneidavid.org', snapshot='bneidavid.json.gz',
+                     media_host=('media-line.co.il', 'bneidavid.org'))
 SOURCE_NAME = 'בני דוד'
 # (not the site's 'logo.png': that's the logo of JewTech, who built the site)
 LOGO_URL = f"{SITE.url}/wp-content/uploads/2020/02/{quote('לוגו-מוסדות-בני-דוד.png')}"
