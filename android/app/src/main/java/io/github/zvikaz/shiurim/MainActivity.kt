@@ -58,7 +58,6 @@ class MainActivity : Activity() {
     private val controller get() = if (controllerFuture.isDone) controllerFuture.get() else null
     private val site = Uri.parse(BuildConfig.SITE_URL)
     private val positions by lazy { Positions(getSharedPreferences("positions", MODE_PRIVATE)) }
-    private val moving by lazy { Moving(this, positions) { web.reload() } }  // (the page shows "continue" again)
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
@@ -106,12 +105,6 @@ class MainActivity : Activity() {
         if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(BuildConfig.SITE_URL)
         updateBack()
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
-        if (savedInstanceState == null) moving.start()
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (!moving.onResult(requestCode, resultCode, data)) @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onStart() {

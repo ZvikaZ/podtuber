@@ -21,7 +21,9 @@ class Positions(private val preferences: SharedPreferences) : Listening {
         const val NEAR_END = 5_000L  // tolerate only player/timing imprecision right at the end
     }
 
-    override fun progress(lesson: String): Progress? = preferences.getString("p:$lesson", null)?.let(::parse)
+    override fun progress(lesson: String): Progress? = preferences.getString("p:$lesson", null)?.split('|', limit = 4)?.let {
+        Progress(it[0].toLong(), it[1].toLong(), it[2] == "1", it.getOrNull(3)?.ifEmpty { null })
+    }
 
     private fun stored(progress: Progress) =
         "${progress.position}|${progress.duration}|${if (progress.finished) 1 else 0}|${progress.url ?: ""}"
@@ -89,42 +91,6 @@ class Positions(private val preferences: SharedPreferences) : Listening {
 
     /** the lesson last heard of each series heard lately, newest first */
     override fun recent(): List<String> = preferences.getString(RECENT, "")!!.split('\n').filter { it.isNotEmpty() }
-
-    /** everything kept, as it's stored: each lesson's progress ("p:<lesson>") and the recent list (for a Backup) */
-    fun kept(): Map<String, String> = preferences.all
-        .filter { (key, value) -> (key.startsWith("p:") || key == RECENT) && value is String }
-        .mapValues { it.value as String }
-
-    /**
-     * Adds what another phone or install kept (kept()) to what's here. A lesson heard in either is heard; one known
-     * here keeps its place, unless it's of another audio (the series was renumbered meanwhile) or it has none. The
-     * series heard lately there come first in "continue" (it's what the listener was hearing until now).
-     */
-    @Synchronized
-    fun restore(kept: Map<String, String>) {
-        val editor = preferences.edit()
-        for ((key, value) in kept) {
-            if (!key.startsWith("p:")) continue
-            val lesson = key.removePrefix("p:")
-            val theirs = parse(value) ?: continue
-            val mine = progress(lesson)
-            val same = mine != null && (mine.url == null || theirs.url == null || mine.url == theirs.url)
-            val merged = when {
-                mine == null || !same || mine.position == 0L && !mine.finished -> theirs
-                theirs.finished && !mine.finished -> mine.copy(finished = true, url = mine.url ?: theirs.url)
-                else -> mine
-            }
-            if (merged != mine) editor.putString(key, stored(merged))
-        }
-        val theirs = kept[RECENT].orEmpty().split('\n').filter { it.isNotEmpty() }
-        val recent = (theirs + recent()).distinctBy { it.substringBeforeLast('/') }
-        editor.putString(RECENT, recent.take(RECENT_LIMIT).joinToString("\n"))
-        editor.apply()
-    }
-
-    private fun parse(stored: String): Progress? = runCatching {
-        stored.split('|', limit = 4).let { Progress(it[0].toLong(), it[1].toLong(), it[2] == "1", it.getOrNull(3)?.ifEmpty { null }) }
-    }.getOrNull()
 
     private fun heard(lesson: String) {
         val series = lesson.substringBeforeLast('/')

@@ -27,18 +27,4 @@
     <string name="pause">השהיה</string>
     <string name="share">שיתוף</string>
     <string name="subscribe_short">הוספה לפודקאסטים</string>
-    <string name="later">אחר כך</string>
-    <string name="moving_title">האפליקציה עוברת ל-Google Play</string>
-    <string name="moving_message">מעכשיו האפליקציה מתעדכנת מ-Google Play. כדי לעבור בלי לאבד מה ששמעתם והיכן עצרתם:\n\n1. שומרים קובץ עם ההיסטוריה שלכם (בכפתור למטה).\n2. בדף האפליקציה ב-Google Play, שייפתח אחר כך, מסירים את האפליקציה הזו ומתקינים אותה מחדש.\n3. בפתיחה הראשונה בוחרים את הקובץ ששמרתם.</string>
-    <string name="moving_save">שמירת ההיסטוריה ומעבר</string>
-    <string name="moving_failed">שמירת הקובץ לא הצליחה. אפשר לנסות שוב בפתיחה הבאה של האפליקציה.</string>
-    <string name="moving_saved_title">ההיסטוריה נשמרה</string>
-    <string name="moving_saved_message">עכשיו ייפתח דף האפליקציה ב-Google Play. שם לוחצים על \"הסרת ההתקנה\", ואחר כך על \"התקנה\".\n\nבפתיחה הראשונה של האפליקציה החדשה בוחרים את הקובץ shiurim-history.json ששמרתם.</string>
-    <string name="moving_to_play">מעבר ל-Google Play</string>
-    <string name="restore_title">שחזור ההיסטוריה</string>
-    <string name="restore_message">עברתם מהאפליקציה שהותקנה מהאתר. בחרו את הקובץ ששמרתם בה (shiurim-history.json, בדרך כלל בתיקיית ההורדות), ותמשיכו בדיוק מהמקום שבו עצרתם.</string>
-    <string name="restore_choose">בחירת הקובץ</string>
-    <string name="restore_never">לא צריך</string>
-    <string name="restore_failed">זה לא קובץ ההיסטוריה של האפליקציה. בחרו את shiurim-history.json.</string>
-    <string name="restore_done">ההיסטוריה שוחזרה</string>
 </resources>
