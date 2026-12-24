@@ -88,7 +88,7 @@ class NowPlayingActivity : Activity() {
         val width = resources.configuration.screenWidthDp
         val height = resources.configuration.screenHeightDp
         // all of the player in one screen; a small one, or of large letters, scrolls
-        val side = if (wide) minOf(height - 72, width * 2 / 5) else minOf(width - 96, height * 2 / 5, 420)
+        val side = artworkSide(width, height, wide)
 
         val close = ImageButton(this).apply {
             setImageResource(R.drawable.ic_down)

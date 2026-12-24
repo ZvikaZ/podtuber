@@ -32,17 +32,13 @@ class ArtworkProvider : ContentProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         val path = uri.path.orEmpty().removePrefix("/")
         if (!PATH.matches(path) || ".." in path) throw FileNotFoundException(path)
-        val file = File(context!!.cacheDir, "covers/$path")
-        if (!file.exists()) {
+        val file = cached(File(context!!.cacheDir, "covers/$path")) { out ->
             val connection = URL(BuildConfig.SITE_URL + path).openConnection() as HttpURLConnection
             connection.connectTimeout = 8000
             connection.readTimeout = 8000
             try {
                 if (connection.responseCode != 200) throw FileNotFoundException("${connection.responseCode} for $path")
-                file.parentFile?.mkdirs()
-                val partial = File(file.path + ".part")
-                connection.inputStream.use { input -> partial.outputStream().use { input.copyTo(it) } }
-                partial.renameTo(file)
+                connection.inputStream.use { it.copyTo(out) }
             } catch (error: java.io.IOException) {
                 throw FileNotFoundException("$path: $error")
             } finally {
@@ -59,4 +55,28 @@ class ArtworkProvider : ContentProvider() {
     override fun insert(uri: Uri, values: ContentValues?) = null
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
+}
+
+private val downloading = java.util.concurrent.ConcurrentHashMap<String, Any>()
+
+/**
+ * [file], fetched by [download] the first time it's asked for. When it's asked for again before it's there (the mini
+ * player and the media session ask for a lesson's cover at once), the second waits for the first, and doesn't get a
+ * file the first is still writing: that showed as a cover cut off at the top.
+ */
+fun cached(file: File, download: (java.io.OutputStream) -> Unit): File {
+    if (file.exists()) return file
+    synchronized(downloading.getOrPut(file.path) { Any() }) {
+        if (!file.exists()) {
+            file.parentFile?.mkdirs()
+            val partial = File.createTempFile(file.name, ".part", file.parentFile)
+            try {
+                partial.outputStream().use(download)
+                if (!partial.renameTo(file)) throw FileNotFoundException("couldn't keep ${file.name}")
+            } finally {
+                partial.delete()
+            }
+        }
+    }
+    return file
 }

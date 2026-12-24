@@ -97,6 +97,20 @@ const val ABOUT = "about"  // in a lesson's extras
 /** with Hebrew's own marks, for typewritten ones: תשס״ה for תשס"ה, and פרק ג׳ for פרק ג' */
 fun typeset(text: CharSequence) = text.replace(Regex("(?<=[א-ת])\"(?=[א-ת])"), "״").replace(Regex("(?<=[א-ת])'(?![א-ת])"), "׳")
 
+/**
+ * the full player's cover, in dp, on a screen of [width] by [height] dp (the system's bars included): what's left
+ * beside or under the rest of the player, which in a column takes about 540dp (the bars, the close button, the title
+ * and the controls), so that a phone of 18:9 (411x823) needn't scroll to the buttons under them
+ */
+fun artworkSide(width: Int, height: Int, wide: Boolean) =
+    if (wide) minOf(height - 72, width * 2 / 5) else maxOf(160, minOf(width - 96, height - 540, 420))
+
+/**
+ * whether the mini player shows what's loaded: not a lesson the service only loaded for the car (the newest, when
+ * nothing was heard yet: a new listener would think the app had them in the middle of it), until it's played
+ */
+fun miniPlayerShown(loaded: Int, playing: Boolean, heardAny: Boolean) = loaded > 0 && (heardAny || playing)
+
 /** a time, in digits as a clock shows them, whatever the phone's language */
 fun clock(milliseconds: Long): String {
     val seconds = milliseconds.coerceAtLeast(0) / 1000

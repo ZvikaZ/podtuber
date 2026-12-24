@@ -204,7 +204,8 @@ class MainActivity : Activity() {
     }
 
     private fun updateMiniPlayer(player: Player?) {
-        val shown = player != null && player.mediaItemCount > 0
+        val shown = player != null &&
+            miniPlayerShown(player.mediaItemCount, player.playWhenReady, positions.recent().isNotEmpty())
         miniPlayer.visibility = if (shown) View.VISIBLE else View.GONE
         underBars.setBackgroundColor(getColor(if (shown) R.color.surface else R.color.background))
         if (player == null || !shown) return

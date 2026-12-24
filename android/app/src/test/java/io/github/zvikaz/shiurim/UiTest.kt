@@ -26,6 +26,25 @@ class UiTest {
     }
 
     @Test
+    fun aNewListenerIsNotShownTheLessonLoadedForTheCar() {
+        // a fresh install showed the newest lesson in the mini player, as if the listener were in the middle of it
+        assertEquals(false, miniPlayerShown(loaded = 1, playing = false, heardAny = false))
+        assertEquals(true, miniPlayerShown(loaded = 1, playing = true, heardAny = false))
+        assertEquals(true, miniPlayerShown(loaded = 1, playing = false, heardAny = true))
+        assertEquals(false, miniPlayerShown(loaded = 0, playing = true, heardAny = true))
+    }
+
+    @Test
+    fun theFullPlayerFitsAnEighteenByNinePhone() {
+        // on 1080x2160 (411x823dp) the buttons under the controls were hidden under the gesture bar
+        assertEquals(true, artworkSide(411, 823, wide = false) + 540 <= 823)
+        assertEquals(315, artworkSide(411, 914, wide = false))  // a 20:9 phone keeps its cover as it was
+        assertEquals(420, artworkSide(800, 1280, wide = false))  // a tablet's is no larger than it was
+        assertEquals(160, artworkSide(320, 568, wide = false))  // a small phone scrolls, but keeps a cover
+        assertEquals(329, artworkSide(823, 411, wide = true))
+    }
+
+    @Test
     fun typewrittenMarksAreHebrewOnes() {
         assertEquals("הלכה · תשפ״ג, פרק ג׳", typeset("הלכה · תשפ\"ג, פרק ג'"))
         assertEquals("ספר \"אורות\"", typeset("ספר \"אורות\""))
