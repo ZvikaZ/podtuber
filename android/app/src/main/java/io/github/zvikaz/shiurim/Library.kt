@@ -87,19 +87,23 @@ class Library(private val source: Source, private val listening: Listening, priv
         else -> (root() + children(RAVS)).find { it.id == id }
     }
 
-    /** playing a lesson plays its series on from it, from where it was stopped */
+    /**
+     * playing a lesson plays its series on from it, from where it was stopped: the queue is it and the lessons after
+     * it (the car shows the queue from its top, and has no use for the lessons before: its "back" is 30 seconds)
+     */
     fun queue(lessonId: String): Queue? {
         val (series, position) = lessonParts(lessonId)
         val lessons = lessonNodes(series).ifEmpty { return null }
         val start = (position - 1).coerceIn(lessons.indices)
         val progress = lessons[start].progress
-        return Queue(lessons, start, if (progress != null && !progress.finished) progress.position else 0)
+        return Queue(lessons.drop(start), 0, if (progress != null && !progress.finished) progress.position else 0)
     }
 
     /**
      * What a search finds, as the site's does: the series with every word of it in their name or rav, then the
      * lessons with every word in their title or description (of all lessons, from the site's search index; of the
-     * newest only, if it can't be had)
+     * newest only, if it can't be had). Each names its rav first, as results are of many ravs (and the car shows
+     * one line of a result's details, which a long series name would fill)
      */
     fun search(query: String): List<Node> {
         val words = normalize(query).split(' ').filter { it.isNotEmpty() }
@@ -112,11 +116,12 @@ class Library(private val source: Source, private val listening: Listening, priv
         val lessons = index.asSequence().filter { matches("${it.title} ${it.description}") }
             .mapNotNull { entry -> catalog.series(entry.series)?.let { foundLesson(entry, it) } }
             .take(SEARCH_LIMIT - series.size).toList()
-        return series.map(::seriesNode) + lessons
+        return series.map { seriesNode(it).let { node -> node.copy(subtitle = "${it.rav} · ${node.subtitle}") } } + lessons
     }
 
     private fun foundLesson(entry: SearchEntry, series: Series) = Node(
-        lessonId(series.id, entry.position), entry.title, about(series), art = art(series),
+        lessonId(series.id, entry.position), entry.title,
+        listOf(series.rav, series.name, series.origin).filter { it.isNotEmpty() }.joinToString(" · "), art = art(series),
         progress = progressOf(series.id, entry.position, entry.url, series.lessons), url = entry.url, series = series.id)
 
     /** the series a node is, or is of (for adding it to a podcast app) */

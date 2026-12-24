@@ -93,7 +93,7 @@ class PlaybackService : MediaLibraryService() {
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
                 .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(), /* handleAudioFocus= */ true)
             .setHandleAudioBecomingNoisy(true)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http), LessonExtractors()))
             .setSeekBackIncrementMs(SEEK).setSeekForwardIncrementMs(SEEK)
             .build()
         player.playbackParameters = PlaybackParameters(settings.getFloat(SPEED, 1.0f))

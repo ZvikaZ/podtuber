@@ -91,8 +91,9 @@ class LibraryTest {
     fun `playing a lesson plays its series on from it, where it was left`() {
         val listening = FakeListening(mutableMapOf("a/2" to Progress(60_000, 3_000_000, false)))
         val queue = library(listening).queue("lesson/a/2")!!
-        assertEquals(3, queue.lessons.size)
-        assertEquals(1, queue.start)
+        // the lessons before it aren't in the queue: the car showed them, above the one playing
+        assertEquals(listOf("lesson/a/2", "lesson/a/3"), queue.lessons.map { it.id })
+        assertEquals(0, queue.start)
         assertEquals(60_000L, queue.position)
         // a lesson heard to its end starts again from its beginning
         assertEquals(0L, library(FakeListening(mutableMapOf("a/2" to Progress(3_000_000, 3_000_000, true))))
@@ -120,8 +121,15 @@ class LibraryTest {
     fun `search finds lessons too, by their title or description, after the series`() {
         val library = library()
         assertEquals(listOf("lesson/a/2"), library.search("כיבוד אב").map { it.id })
-        assertEquals("יחסי הורים וילדים · תשע\"ג · הרב אוהד תירוש", library.search("כיבוד אב").single().subtitle)
         assertEquals(listOf("series/d", "lesson/d/1"), library.search("אגרות").map { it.id })
+    }
+
+    @Test
+    fun `search results name their rav first`() {
+        // the car shows one line of a result's details: a long series name hid its rav, and a series' had none
+        val library = library()
+        assertEquals("הרב אוהד תירוש · יחסי הורים וילדים · תשע\"ג", library.search("כיבוד אב").single().subtitle)
+        assertEquals("הרב יוסף קלנר · 2 שיעורים · האתר של הרב", library.search("אגרות").first().subtitle)
     }
 
     @Test
@@ -208,7 +216,7 @@ class LibraryTest {
     fun `a lesson's line names the site it's from, after its series and rav`() {
         val library = library()
         assertEquals("אגרות הראי\"ה · הרב יוסף קלנר · האתר של הרב", library.children(Library.NEWEST).first().subtitle)
-        assertEquals("אגרות הראי\"ה · הרב יוסף קלנר · האתר של הרב", library.search("מתוך אגרות").single().subtitle)
+        assertEquals("הרב יוסף קלנר · אגרות הראי\"ה · האתר של הרב", library.search("מתוך אגרות").single().subtitle)
         assertEquals("2 שיעורים · האתר של הרב", library.children("rav/הרב יוסף קלנר").single().subtitle)
         // a series of no named site: as before
         assertEquals("פורים · הרב אוהד תירוש", library.children(Library.NEWEST)[1].subtitle)
