@@ -1,6 +1,6 @@
 // The app's own screens, as the Android app's (android/.../MainActivity.kt's mini player, NowPlayingActivity.kt):
 // the mini player under the site, always in view while something is loaded, and the full player it opens. In the
-// site's colours (android/.../values/colors.xml, values-night) and fonts (ios/fonts, from tools/make_fonts.py).
+// site's colours (android/.../values/colors.xml, values-night) and font (ios/fonts, from tools/make_fonts.py).
 import UIKit
 
 enum Theme {
@@ -13,23 +13,22 @@ enum Theme {
                 blue: CGFloat(value & 0xFF) / 255, alpha: 1)
     }
 
-    static let accent = color(0x0F5450, 0x8CCBC2)
-    static let onAccent = color(0xFFFFFF, 0x0C2422)
-    static let background = color(0xEEF1F0, 0x14201F)
-    static let surface = color(0xFFFFFF, 0x1C2B29)
-    static let raised = color(0xE1E7E5, 0x273836)
-    static let text = color(0x16211F, 0xE9EFED)
-    static let muted = color(0x51605C, 0xA6B5B1)
-    static let control = color(0x6F7E7A, 0x718581)
+    static let background = color(0xEEF1F5, 0x18202A)
+    static let surface = color(0xFFFFFF, 0x212B37)
+    static let raised = color(0xDFE5EC, 0x2F3B4A)
+    static let text = color(0x18222E, 0xEDF1F5)
+    static let muted = color(0x51606F, 0xADB9C6)
+    static let line = color(0xD0D8E0, 0x364453)
+    static let control = color(0x6C7A89, 0x7B8A9B)
+    static let accent = color(0x2F4A66, 0xD3DFEB)
+    static let onAccent = color(0xFFFFFF, 0x18202A)
+    static let progress = color(0x3F73A6, 0x8BB6DE)
 
-    /// Heebo of a weight (400, 500, 600), or Frank Ruhl Libre (600) for titles; scaled with the phone's text size
-    static func font(_ name: String, _ size: CGFloat, style: UIFont.TextStyle = .body) -> UIFont {
-        let font = UIFont(name: name, size: size) ?? .systemFont(ofSize: size)
+    /// IBM Plex Sans Hebrew (as ShiurimSans) of a weight (400, 500, 600, 700); scaled with the phone's text size
+    static func font(_ size: CGFloat, _ weight: Int = 400, style: UIFont.TextStyle = .body) -> UIFont {
+        let font = UIFont(name: "ShiurimSans-\(weight)", size: size) ?? .systemFont(ofSize: size)
         return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
     }
-
-    static func body(_ size: CGFloat, _ weight: Int = 400) -> UIFont { font("Heebo-\(weight)", size) }
-    static func title(_ size: CGFloat) -> UIFont { font("FrankRuhlLibre-600", size, style: .title1) }
 
     static func label(_ font: UIFont, _ color: UIColor, lines: Int = 1) -> UILabel {
         let label = UILabel()
@@ -61,24 +60,24 @@ func clock(_ seconds: Double) -> String {
     return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
 }
 
-/// a cover: a volume, of nearly square corners
-func coverView() -> UIImageView {
+/// a picture of the lesson: its cover, or its rav's face
+func pictureView(corner: CGFloat) -> UIImageView {
     let view = UIImageView()
     view.contentMode = .scaleAspectFill
     view.backgroundColor = Theme.raised
-    view.layer.cornerRadius = 4
+    view.layer.cornerRadius = corner
     view.clipsToBounds = true
     view.isAccessibilityElement = false
     return view
 }
 
-/// what's playing, always in view: its cover and name, which open the full player, and play or pause
+/// what's playing, always in view: its rav's face and its name, which open the full player, and play or pause
 final class MiniPlayerView: UIView {
     var open: (() -> Void)?
     private let progress = UIProgressView(progressViewStyle: .bar)
-    private let cover = coverView()
-    private let titleLabel = Theme.label(Theme.body(16, 600), Theme.text)
-    private let subtitleLabel = Theme.label(Theme.body(14), Theme.muted)
+    private let face = pictureView(corner: 4)
+    private let titleLabel = Theme.label(Theme.font(16, 600), Theme.text)
+    private let subtitleLabel = Theme.label(Theme.font(14), Theme.muted)
     private let play = UIButton(type: .system)
     private let openArea = UIControl()
 
@@ -86,14 +85,16 @@ final class MiniPlayerView: UIView {
         super.init(frame: frame)
         backgroundColor = Theme.surface
         semanticContentAttribute = .forceRightToLeft
-        progress.progressTintColor = Theme.accent
-        progress.trackTintColor = Theme.raised
+        let border = UIView()
+        border.backgroundColor = Theme.line
+        progress.progressTintColor = Theme.progress
+        progress.trackTintColor = .clear
         progress.semanticContentAttribute = .forceRightToLeft
         progress.isAccessibilityElement = false
         let words = UIStackView(arrangedSubviews: [titleLabel, subtitleLabel])
         words.axis = .vertical
         words.isUserInteractionEnabled = false
-        let row = UIStackView(arrangedSubviews: [cover, words])
+        let row = UIStackView(arrangedSubviews: [face, words])
         row.spacing = 12
         row.alignment = .center
         row.semanticContentAttribute = .forceRightToLeft
@@ -107,15 +108,20 @@ final class MiniPlayerView: UIView {
         play.backgroundColor = Theme.accent
         play.layer.cornerRadius = 24
         play.addTarget(self, action: #selector(playTapped), for: .touchUpInside)
-        for view in [progress, openArea, play, row, cover] as [UIView] { view.translatesAutoresizingMaskIntoConstraints = false }
+        for view in [border, progress, openArea, play, row, face] as [UIView] { view.translatesAutoresizingMaskIntoConstraints = false }
+        addSubview(border)
         addSubview(progress)
         addSubview(openArea)
         addSubview(play)
         NSLayoutConstraint.activate([
+            border.topAnchor.constraint(equalTo: topAnchor),
+            border.leadingAnchor.constraint(equalTo: leadingAnchor),
+            border.trailingAnchor.constraint(equalTo: trailingAnchor),
+            border.heightAnchor.constraint(equalToConstant: 1),
             progress.topAnchor.constraint(equalTo: topAnchor),
             progress.leadingAnchor.constraint(equalTo: leadingAnchor),
             progress.trailingAnchor.constraint(equalTo: trailingAnchor),
-            progress.heightAnchor.constraint(equalToConstant: 3),
+            progress.heightAnchor.constraint(equalToConstant: 2),
             openArea.topAnchor.constraint(equalTo: progress.bottomAnchor),
             openArea.bottomAnchor.constraint(equalTo: bottomAnchor),
             openArea.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -124,8 +130,8 @@ final class MiniPlayerView: UIView {
             row.bottomAnchor.constraint(equalTo: openArea.bottomAnchor, constant: -10),
             row.leadingAnchor.constraint(equalTo: openArea.leadingAnchor, constant: 16),
             row.trailingAnchor.constraint(equalTo: openArea.trailingAnchor, constant: -4),
-            cover.widthAnchor.constraint(equalToConstant: 48),
-            cover.heightAnchor.constraint(equalToConstant: 48),
+            face.widthAnchor.constraint(equalToConstant: 48),
+            face.heightAnchor.constraint(equalToConstant: 48),
             play.widthAnchor.constraint(equalToConstant: 48),
             play.heightAnchor.constraint(equalToConstant: 48),
             play.centerYAnchor.constraint(equalTo: openArea.centerYAnchor),
@@ -140,9 +146,9 @@ final class MiniPlayerView: UIView {
 
     func update() {
         let player = Player.shared
-        set(titleLabel, player.title)
+        set(titleLabel, player.current?.title ?? "")
         set(subtitleLabel, player.about)
-        if cover.image !== player.cover { cover.image = player.cover }
+        if face.image !== player.face { face.image = player.face }
         let playing = player.wantsToPlay
         play.setImage(Theme.symbol(playing ? "pause.fill" : "play.fill", 18, weight: .bold, flipped: !playing), for: .normal)
         play.accessibilityLabel = playing ? "השהיה" : "ניגון"
@@ -156,25 +162,26 @@ final class MiniPlayerView: UIView {
     }
 }
 
-/// the full player: the cover, the lesson, where it is, and its controls; with what can be done with it
+/// the full player: the cover (which names the series and rav), the lesson, where it is, its controls, and what can be
+/// done with it; adding its series to a podcast app in its menu
 final class NowPlayingViewController: UIViewController {
     var share: ((String, String) -> Void)?
     var closed: (() -> Void)?
     private let player = Player.shared
     private let scroll = UIScrollView()
-    private let cover = coverView()
-    private let titleLabel = Theme.label(Theme.title(26), Theme.text, lines: 0)
-    private let aboutLabel = Theme.label(Theme.body(18), Theme.text, lines: 0)
-    private let detailsLabel = Theme.label(Theme.body(15), Theme.muted, lines: 0)
+    private let cover = pictureView(corner: 6)
+    private let lessonLabel = Theme.label(Theme.font(15), Theme.muted, lines: 0)
+    private let titleLabel = Theme.label(Theme.font(23, 700, style: .title2), Theme.text, lines: 0)
     private let slider = UISlider()
-    private let elapsed = Theme.label(Theme.body(15), Theme.muted)
-    private let remaining = Theme.label(Theme.body(15), Theme.muted)
-    private let speed = UIButton(type: .system)
+    private let elapsed = Theme.label(Theme.font(15), Theme.muted)
+    private let remaining = Theme.label(Theme.font(15), Theme.muted)
     private let previousButton = UIButton(type: .system)
     private let back = UIButton(type: .system)
     private let play = UIButton(type: .system)
     private let forward = UIButton(type: .system)
     private let nextButton = UIButton(type: .system)
+    private let speed = UIButton(type: .system)
+    private var shownSpeed: Float = 0
     private var heard: UIButton!
     private var dragging = false
     private var timer: Timer?
@@ -185,36 +192,41 @@ final class NowPlayingViewController: UIViewController {
         view.backgroundColor = Theme.background
         view.semanticContentAttribute = .forceRightToLeft
 
+        // close at the right, the menu at the left
         let close = UIButton(type: .system)
         close.setImage(Theme.symbol("chevron.down", 20, weight: .semibold), for: .normal)
         close.tintColor = Theme.text
         close.accessibilityLabel = "סגירת הנגן"
         close.addTarget(self, action: #selector(closeTapped), for: .touchUpInside)
+        let more = UIButton(type: .system)
+        more.setImage(Theme.symbol("ellipsis", 20, weight: .semibold), for: .normal)
+        more.transform = CGAffineTransform(rotationAngle: .pi / 2)  // (upright, as Android's ⋮)
+        more.tintColor = Theme.text
+        more.accessibilityLabel = "אפשרויות נוספות"
+        more.menu = UIMenu(children: [UIAction(title: "הוספה לאפליקציית פודקאסטים", image: UIImage(systemName: "plus")) {
+            [weak self] _ in self?.subscribe()
+        }])
+        more.showsMenuAsPrimaryAction = true
 
-        slider.minimumTrackTintColor = Theme.accent
-        slider.maximumTrackTintColor = Theme.raised
-        slider.thumbTintColor = Theme.accent
+        slider.minimumTrackTintColor = Theme.progress
+        slider.maximumTrackTintColor = Theme.line
+        slider.thumbTintColor = Theme.progress
         slider.semanticContentAttribute = .forceRightToLeft
         slider.accessibilityLabel = "מיקום בשיעור"
         slider.addTarget(self, action: #selector(sliding), for: .valueChanged)
         slider.addTarget(self, action: #selector(slid), for: [.touchUpInside, .touchUpOutside, .touchCancel])
         slider.addTarget(self, action: #selector(slideStarted), for: .touchDown)
-
-        speed.titleLabel?.font = Theme.body(17, 600)
-        speed.setTitleColor(Theme.text, for: .normal)
-        speed.addTarget(self, action: #selector(speedTapped), for: .touchUpInside)
         elapsed.textAlignment = .right
         remaining.textAlignment = .left
-        let times = UIStackView(arrangedSubviews: [elapsed, speed, remaining])
-        times.distribution = .equalCentering
-        times.alignment = .center
+        let times = UIStackView(arrangedSubviews: [elapsed, remaining])
+        times.distribution = .equalSpacing
         times.semanticContentAttribute = .forceRightToLeft
 
         // previous lesson, back 10, play, forward 30, next lesson: from the right, the way Hebrew goes
-        control(previousButton, "forward.end.fill", 22, "השיעור הקודם", #selector(previousTapped))
+        control(previousButton, "forward.end", 22, "השיעור הקודם", #selector(previousTapped))
         control(back, "gobackward.10", 28, "10 שניות אחורה", #selector(backTapped))
         control(forward, "goforward.30", 28, "30 שניות קדימה", #selector(forwardTapped))
-        control(nextButton, "backward.end.fill", 22, "השיעור הבא", #selector(nextTapped))
+        control(nextButton, "backward.end", 22, "השיעור הבא", #selector(nextTapped))
         play.tintColor = Theme.onAccent
         play.backgroundColor = Theme.accent
         play.layer.cornerRadius = 38
@@ -224,43 +236,53 @@ final class NowPlayingViewController: UIViewController {
         controls.alignment = .center
         controls.semanticContentAttribute = .forceRightToLeft
 
+        // the speed, which opens a list of them; heard; share
+        var speedLook = UIButton.Configuration.filled()
+        speedLook.baseBackgroundColor = Theme.raised
+        speedLook.baseForegroundColor = Theme.text
+        speedLook.cornerStyle = .medium
+        speedLook.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14)
+        speed.configuration = speedLook
+        speed.showsMenuAsPrimaryAction = true
         heard = action("checkmark", "סימון כנשמע", #selector(heardTapped))
-        let actions = UIStackView(arrangedSubviews: [
-            heard, action("square.and.arrow.up", "שיתוף", #selector(shareTapped)),
-            action("plus", "הוספה לפודקאסטים", #selector(subscribeTapped)),
-        ])
-        actions.distribution = .fillEqually
-        actions.spacing = 8
+        let actions = UIStackView(arrangedSubviews: [speed, heard, action("square.and.arrow.up", "שיתוף", #selector(shareTapped))])
+        actions.distribution = .equalSpacing
+        actions.alignment = .center
         actions.semanticContentAttribute = .forceRightToLeft
 
-        let panel = UIStackView(arrangedSubviews: [titleLabel, aboutLabel, detailsLabel, slider, times, controls, actions])
+        let panel = UIStackView(arrangedSubviews: [lessonLabel, titleLabel, slider, times, controls, actions])
         panel.axis = .vertical
-        panel.spacing = 8
-        panel.setCustomSpacing(4, after: titleLabel)
-        panel.setCustomSpacing(24, after: detailsLabel)
+        panel.spacing = 6
+        panel.setCustomSpacing(4, after: lessonLabel)
+        panel.setCustomSpacing(22, after: titleLabel)
         panel.setCustomSpacing(18, after: times)
-        panel.setCustomSpacing(22, after: controls)
+        panel.setCustomSpacing(26, after: controls)
         let content = UIStackView(arrangedSubviews: [cover, panel])
         content.axis = .vertical
         content.alignment = .center
-        content.spacing = 26
+        content.spacing = 28
 
-        for v in [close, scroll, content, cover, panel, play] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false }
+        for v in [close, more, scroll, content, cover, panel, play] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false }
         view.addSubview(close)
+        view.addSubview(more)
         view.addSubview(scroll)
         scroll.addSubview(content)
         coverSide = cover.widthAnchor.constraint(equalToConstant: 300)
         let guide = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
             close.topAnchor.constraint(equalTo: guide.topAnchor, constant: 4),
-            close.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -12),
+            close.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 12),
             close.widthAnchor.constraint(equalToConstant: 48),
             close.heightAnchor.constraint(equalToConstant: 48),
+            more.centerYAnchor.constraint(equalTo: close.centerYAnchor),
+            more.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -12),
+            more.widthAnchor.constraint(equalToConstant: 48),
+            more.heightAnchor.constraint(equalToConstant: 48),
             scroll.topAnchor.constraint(equalTo: close.bottomAnchor),
             scroll.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
             scroll.bottomAnchor.constraint(equalTo: guide.bottomAnchor),
-            content.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 4),
+            content.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 12),
             content.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -20),
             content.leadingAnchor.constraint(equalTo: scroll.frameLayoutGuide.leadingAnchor, constant: 24),
             content.trailingAnchor.constraint(equalTo: scroll.frameLayoutGuide.trailingAnchor, constant: -24),
@@ -305,51 +327,60 @@ final class NowPlayingViewController: UIViewController {
         button.heightAnchor.constraint(equalToConstant: 60).isActive = true
     }
 
+    /// a light action: its icon over its name
     private func action(_ symbol: String, _ title: String, _ selector: Selector) -> UIButton {
         let button = UIButton(type: .system)
-        var configuration = UIButton.Configuration.filled()
-        configuration.baseBackgroundColor = Theme.raised
-        configuration.baseForegroundColor = Theme.text
-        configuration.image = Theme.symbol(symbol, 20)
-        configuration.imagePlacement = .top
-        configuration.imagePadding = 6
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 14, leading: 6, bottom: 14, trailing: 6)
-        configuration.attributedTitle = AttributedString(title, attributes: AttributeContainer([.font: Theme.body(15, 500)]))
-        configuration.titleAlignment = .center
-        button.configuration = configuration
+        var look = UIButton.Configuration.plain()
+        look.baseForegroundColor = Theme.text
+        look.image = Theme.symbol(symbol, 18)
+        look.imagePlacement = .top
+        look.imagePadding = 4
+        look.attributedTitle = AttributedString(title, attributes: AttributeContainer([.font: Theme.font(14, 500)]))
+        look.titleAlignment = .center
+        button.configuration = look
         button.addTarget(self, action: selector, for: .touchUpInside)
         return button
     }
 
+    private static func shown(_ speed: Float) -> String {
+        speed == speed.rounded() ? String(format: "%.0f", speed) : String(format: "%.1f", speed)
+    }
+
     @objc private func update() {
-        if titleLabel.text != player.title { titleLabel.text = player.title }
-        if aboutLabel.text != player.about { aboutLabel.text = player.about }
-        if detailsLabel.text != player.details { detailsLabel.text = player.details }
+        if lessonLabel.text != player.lessonLine { lessonLabel.text = player.lessonLine }
+        let title = player.current?.title ?? ""
+        if titleLabel.text != title { titleLabel.text = title }
         if cover.image !== player.cover { cover.image = player.cover }
         let duration = player.duration
         if !dragging {
             slider.maximumValue = Float(max(duration, 1))
             slider.value = Float(min(player.position, max(duration, 1)))
         }
-        let at = dragging ? Double(slider.value) : player.position
-        elapsed.text = clock(at)
+        elapsed.text = clock(dragging ? Double(slider.value) : player.position)
         remaining.text = duration > 0 ? clock(duration) : ""
-        let shownSpeed = player.speed == player.speed.rounded() ? String(format: "%.0f", player.speed) : String(format: "%.1f", player.speed)
-        speed.setTitle("\(shownSpeed)×", for: .normal)
-        speed.accessibilityLabel = "מהירות \(shownSpeed)"
         let playing = player.wantsToPlay
         play.setImage(Theme.symbol(playing ? "pause.fill" : "play.fill", 30, weight: .bold, flipped: !playing), for: .normal)
         play.accessibilityLabel = playing ? "השהיה" : "ניגון"
-        previousButton.isEnabled = player.hasPrevious
-        nextButton.isEnabled = player.hasNext
-        previousButton.tintColor = player.hasPrevious ? Theme.text : Theme.control.withAlphaComponent(0.5)
-        nextButton.tintColor = player.hasNext ? Theme.text : Theme.control.withAlphaComponent(0.5)
+        for (button, enabled) in [(previousButton, player.hasPrevious), (nextButton, player.hasNext)] {
+            button.isEnabled = enabled
+            button.tintColor = enabled ? Theme.text : Theme.control.withAlphaComponent(0.5)
+        }
+        if shownSpeed != player.speed {
+            shownSpeed = player.speed
+            let text = "\(NowPlayingViewController.shown(player.speed))× מהירות"
+            speed.configuration?.attributedTitle = AttributedString(text, attributes: AttributeContainer([.font: Theme.font(15, 600)]))
+            speed.menu = UIMenu(title: "מהירות", children: Player.speeds.sorted().map { value in
+                UIAction(title: "\(NowPlayingViewController.shown(value))×", state: value == player.speed ? .on : .off) {
+                    [weak self] _ in self?.player.setSpeed(value)
+                }
+            })
+        }
         let isHeard = player.currentIsHeard
-        var configuration = heard.configuration
-        configuration?.image = Theme.symbol(isHeard ? "arrow.uturn.backward" : "checkmark", 20)
-        configuration?.attributedTitle = AttributedString(isHeard ? "סימון כלא נשמע" : "סימון כנשמע",
-                                                          attributes: AttributeContainer([.font: Theme.body(15, 500)]))
-        heard.configuration = configuration
+        var look = heard.configuration
+        look?.image = Theme.symbol(isHeard ? "arrow.uturn.backward" : "checkmark", 18)
+        look?.attributedTitle = AttributedString(isHeard ? "סימון כלא נשמע" : "סימון כנשמע",
+                                                 attributes: AttributeContainer([.font: Theme.font(14, 500)]))
+        heard.configuration = look
     }
 
     @objc private func closeTapped() { dismiss(animated: true) }
@@ -358,7 +389,6 @@ final class NowPlayingViewController: UIViewController {
     @objc private func forwardTapped() { player.skip(Player.forward) }
     @objc private func previousTapped() { player.previousLesson() }
     @objc private func nextTapped() { player.nextLesson() }
-    @objc private func speedTapped() { player.nextSpeed() }
     @objc private func heardTapped() { player.markCurrent(heard: !player.currentIsHeard) }
     @objc private func slideStarted() { dragging = true }
     @objc private func sliding() { elapsed.text = clock(Double(slider.value)) }
@@ -374,7 +404,7 @@ final class NowPlayingViewController: UIViewController {
     }
 
     /// the series to a podcast app: Apple's Podcasts by podcast://, as the site's "add to app" does on an iPhone
-    @objc private func subscribeTapped() {
+    private func subscribe() {
         guard let feed = player.series?.feed, let range = feed.range(of: "://"),
               let link = URL(string: "podcast://" + feed[range.upperBound...]) else { return }
         UIApplication.shared.open(link)

@@ -21,6 +21,7 @@ final class Bridge: NSObject, WKScriptMessageHandler {
         install()
         NotificationCenter.default.addObserver(self, selector: #selector(positionsChanged), name: .positionsChanged,
                                                object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(playerChanged), name: .playerChanged, object: nil)
     }
 
     /// the web view Capacitor made, before it loads the site: its own content controller (which Capacitor may have set
@@ -41,8 +42,25 @@ final class Bridge: NSObject, WKScriptMessageHandler {
     /// (for the simulator test)
     var installed: Bool { webView?.configuration.userContentController.userScripts.contains { $0.source.hasPrefix(Bridge.marker) } ?? false }
 
+    /// what's in the player, for the page's current(): {lesson, playing}, or nothing
+    private func playing() -> [String: Any] {
+        guard let lesson = Player.shared.current else { return [:] }
+        return ["lesson": lesson.key, "playing": Player.shared.wantsToPlay]
+    }
+    private var told: NSDictionary = [:]
+
+    /// the page shows which lesson is in the player (when another plays, or it stops)
+    @objc private func playerChanged() {
+        let now = playing() as NSDictionary
+        guard now != told else { return }
+        told = now
+        guard let data = try? JSONSerialization.data(withJSONObject: now), let json = String(data: data, encoding: .utf8) else { return }
+        install()
+        webView?.evaluateJavaScript("window.__shiurimPlayer && window.__shiurimPlayer(\(json))", completionHandler: nil)
+    }
+
     private func state() -> String {
-        let state: [String: Any] = ["p": Positions.shared.all(), "recent": Positions.shared.recent()]
+        let state: [String: Any] = ["p": Positions.shared.all(), "recent": Positions.shared.recent(), "current": playing()]
         guard let data = try? JSONSerialization.data(withJSONObject: state),
               let text = String(data: data, encoding: .utf8) else { return "{\"p\":{},\"recent\":[]}" }
         return text
@@ -135,6 +153,10 @@ final class Bridge: NSObject, WKScriptMessageHandler {
       };
       var unfinished = function (p) { return [p[1] > 0 && p[0] >= p[1] - NEAR_END ? 0 : p[0], p[1], 0]; };
       window.__shiurimSet = function (state) { s = state; };
+      window.__shiurimPlayer = function (current) {
+        s.current = current;
+        if (typeof window.playerChanged === 'function') window.playerChanged();
+      };
       window.ShiurimApp = {
         platform: 'ios',
         play: function (lesson) { if (isLesson(lesson)) post({op: 'play', lesson: lesson}); },
@@ -182,6 +204,7 @@ final class Bridge: NSObject, WKScriptMessageHandler {
         },
         share: function (title, url) { post({op: 'share', title: String(title), url: String(url)}); },
         recent: function () { return JSON.stringify(s.recent); },
+        current: function () { return JSON.stringify(s.current || {}); },
         // (the page leaves out its steps for Android Auto's developer settings for an app from Google Play)
         fromPlay: function () { return true; }
       };

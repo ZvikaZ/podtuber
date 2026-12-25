@@ -31,6 +31,8 @@ final class Player: NSObject {
     private(set) var index = 0
     private(set) var series: Series?
     private(set) var cover: UIImage?
+    /// its rav's face (the mini player's picture), or its cover
+    private(set) var face: UIImage?
     /// whether it's to play (it may still be loading, or waiting for the network)
     private(set) var wantsToPlay = false
     private(set) var speed: Float
@@ -48,6 +50,11 @@ final class Player: NSObject {
     var details: String {
         guard let lesson = current else { return "" }
         return [lesson.date, lesson.minutes.map { "\($0) דק׳" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+    /// the full player's line above the title: "lesson N · its date"
+    var lessonLine: String {
+        guard let lesson = current else { return "" }
+        return ["שיעור \(lesson.position)", lesson.date].filter { !$0.isEmpty }.joined(separator: " · ")
     }
     var hasNext: Bool { index + 1 < queue.count }
     var hasPrevious: Bool { (current?.position ?? 1) > 1 }
@@ -98,14 +105,16 @@ final class Player: NSObject {
             let lesson = lessons[start]
             let kept = Positions.shared.progress(series: seriesId, number: lesson.position, url: lesson.url,
                                                  count: lessons.count)
-            if self.series?.id != series.id { self.cover = nil }
+            if self.series?.id != series.id { self.cover = nil; self.face = nil }
             self.series = series
             self.queue = Array(lessons[start...])
             self.index = 0
             self.load(at: kept.map { $0.finished ? 0 : $0.position } ?? 0, play: autoplay)
             let cover = await Site.shared.cover(catalog.art(of: series))
+            let face = await Site.shared.cover(catalog.ravFaces[series.rav])
             if self.series?.id == series.id {
                 self.cover = cover
+                self.face = face ?? cover
                 self.changed()
             }
         }
@@ -218,7 +227,13 @@ final class Player: NSObject {
     /// the next speed (of speeds), kept for next time
     func nextSpeed() {
         let at = Player.speeds.firstIndex(of: speed) ?? 0
-        speed = Player.speeds[(at + 1) % Player.speeds.count]
+        setSpeed(Player.speeds[(at + 1) % Player.speeds.count])
+    }
+
+    /// a speed (of speeds) chosen, kept for next time
+    func setSpeed(_ chosen: Float) {
+        guard Player.speeds.contains(chosen) else { return }
+        speed = chosen
         UserDefaults.standard.set(speed, forKey: "speed")
         if wantsToPlay && pendingSeek == nil { av.rate = speed }
         changed()

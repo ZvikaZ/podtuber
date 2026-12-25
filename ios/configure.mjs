@@ -17,7 +17,7 @@ const PAPER = 'red="0.933" green="0.945" blue="0.941"';
 // our files, copied into the project's App folder: [name, Xcode's file type, build phase]
 const SWIFT = ['SceneDelegate.swift', 'Positions.swift', 'Site.swift', 'Player.swift', 'Bridge.swift', 'PlayerViews.swift',
   'CarPlay.swift'];
-export const FONTS = ['Heebo-400.ttf', 'Heebo-500.ttf', 'Heebo-600.ttf', 'FrankRuhlLibre-600.ttf'];
+export const FONTS = ['ShiurimSans-400.ttf', 'ShiurimSans-500.ttf', 'ShiurimSans-600.ttf', 'ShiurimSans-700.ttf'];
 const ADDED = [
   ...SWIFT.filter((f) => f !== 'SceneDelegate.swift').map((f) => [f, 'sourcecode.swift', 'Sources']),
   ['PrivacyInfo.xcprivacy', 'text.xml', 'Resources'],

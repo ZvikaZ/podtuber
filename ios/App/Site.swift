@@ -41,6 +41,7 @@ struct Catalog {
 
     let series: [String: Series]
     let ravImages: [String: String]
+    let ravFaces: [String: String]  // each rav's face, a small square picture (the mini player's)
     let newest: [Newest]
 
     /// a series' artwork, a path in the site: its own, if the site has it, or its rav's
@@ -67,14 +68,17 @@ struct Catalog {
                                 origin: item["origin"] as? String ?? "")
         }
         var images: [String: String] = [:]
+        var faces: [String: String] = [:]
         for rav in json["ravs"] as? [[String: Any]] ?? [] {
-            if let name = rav["name"] as? String, let image = rav["image"] as? String, !image.isEmpty { images[name] = image }
+            guard let name = rav["name"] as? String else { continue }
+            if let image = rav["image"] as? String, !image.isEmpty { images[name] = image }
+            if let face = rav["face"] as? String, !face.isEmpty { faces[name] = face }
         }
         let newest = (json["newest"] as? [[String: Any]] ?? []).compactMap { item -> Newest? in
             guard let s = item["series"] as? String, let p = item["position"] as? Int else { return nil }
             return Newest(series: s, position: p, title: item["title"] as? String ?? "", url: item["url"] as? String ?? "")
         }
-        return Catalog(series: series, ravImages: images, newest: newest)
+        return Catalog(series: series, ravImages: images, ravFaces: faces, newest: newest)
     }
 
     /// a series' lessons file: [title, date, minutes, audio url, description] each, in order

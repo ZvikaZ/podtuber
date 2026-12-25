@@ -85,8 +85,7 @@ test('our Swift: the simulator test only in a debug build; the fonts as configur
   const classAt = swift.indexOf('final class SimulatorTest');
   assert.ok(swift.slice(0, classAt).lastIndexOf('#if DEBUG') > swift.slice(0, classAt).lastIndexOf('#endif'));
   const views = read(path.join(HERE, 'App/PlayerViews.swift'));
-  assert.match(views, /"Heebo-\\\(weight\)"/);
-  assert.match(views, /"FrankRuhlLibre-600"/);
+  assert.match(views, /"ShiurimSans-\\\(weight\)"/);
   for (const font of FONTS) assert.ok(fs.existsSync(path.join(HERE, 'fonts', font)), font);
 });
 
