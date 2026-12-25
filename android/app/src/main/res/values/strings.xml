@@ -10,6 +10,7 @@
     <string name="back_10">10 שניות אחורה</string>
     <string name="forward_30">30 שניות קדימה</string>
     <string name="speed">מהירות %.1f×</string>
+    <string name="speed_button">מהירות %s</string>
     <string name="speed_choice">מהירות</string>
     <string name="more">פעולות נוספות</string>
     <string name="lesson_number">שיעור %d</string>

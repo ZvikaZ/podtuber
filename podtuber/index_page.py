@@ -100,6 +100,7 @@ TEXTS = {
             'heard': 'נשמע',
             'started': 'באמצע',
             'remaining': 'נותרו {count} דק׳',
+            'in_car': 'ברכב',
             'playing': 'מתנגן עכשיו',
             'paused': 'מושהה',
             'go_on': 'המשך · שיעור {number}',
@@ -219,7 +220,7 @@ def write_index(podcasts, path, title, lang='he', base_url='', stale=None):
         'RAV_CARDS': rav_cards(ravs, texts), 'RAV_OPTIONS': rav_options(ravs),
         'FOOTER': '<p>' + texts['summary'].format(count=len(listed), ravs=len(ravs), updated=texts['date'](now.date()))
                   + stale_note(stale, texts) + '</p><p>'
-                  + ' '.join([texts['footer'].format(sources=', '.join(sources), issues=ISSUES_URL, privacy=PRIVACY),
+                  + ' '.join([texts['footer'].format(sources=presentation.typeset(', '.join(sources)), issues=ISSUES_URL, privacy=PRIVACY),
                               *photo_credits(podcasts, texts)]) + '</p>',
         'TEXTS': script_json(script_texts), 'LESSONS_URL': json.dumps(lessons_file),
         'SERIES': script_json(listed), 'NEWEST': script_json(new_lessons(newest, texts)),

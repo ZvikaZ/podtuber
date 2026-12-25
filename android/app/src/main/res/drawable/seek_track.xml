@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the full player's bar: a thicker one, of the color of how much was heard (it's mirrored for Hebrew) -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background" android:height="5dp" android:gravity="center_vertical|fill_horizontal">
+        <shape><corners android:radius="2.5dp" /><solid android:color="@color/line" /></shape>
+    </item>
+    <item android:id="@android:id/progress" android:height="5dp" android:gravity="center_vertical|fill_horizontal">
+        <clip android:gravity="left">
+            <shape><corners android:radius="2.5dp" /><solid android:color="@color/progress" /></shape>
+        </clip>
+    </item>
+</layer-list>

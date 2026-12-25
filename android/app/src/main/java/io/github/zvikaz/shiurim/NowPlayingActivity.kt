@@ -3,6 +3,7 @@ package io.github.zvikaz.shiurim
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
+import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.os.Bundle
@@ -30,6 +31,7 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
+import java.util.Locale
 
 /** The phone's full spoken-word player. Browsing stays in the WebView; listening has a native, stable home. */
 @UnstableApi
@@ -59,6 +61,10 @@ class NowPlayingActivity : Activity() {
             handler.postDelayed(this, 500)
         }
     }
+
+    /** in Hebrew whatever the phone's language, as its texts are: so its menu and list of speeds are from right to left too */
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(
+        base.createConfigurationContext(Configuration().apply { setLocale(Locale.forLanguageTag("he")) }))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -245,7 +251,7 @@ class NowPlayingActivity : Activity() {
                 controller?.sendCustomCommand(SessionCommand(PlaybackService.SPEED, Bundle.EMPTY),
                     Bundle().apply { putFloat(PlaybackService.SPEED, speeds[chosen]) })
                 dialog.dismiss()
-            }.show().window?.decorView?.layoutDirection = View.LAYOUT_DIRECTION_RTL
+            }.show()
     }
 
     private fun row(gravity: Int) = LinearLayout(this).apply {
@@ -310,7 +316,7 @@ class NowPlayingActivity : Activity() {
             .filter { it.isNotEmpty() }.joinToString(" · ")
         play.setImageResource(if (player.isPlaying) R.drawable.ic_pause else R.drawable.ic_play_rtl)
         play.contentDescription = getString(if (player.isPlaying) R.string.pause else R.string.play)
-        speed.text = getString(R.string.speed_choice) + " " + speedText(player.playbackParameters.speed)
+        speed.text = getString(R.string.speed_button, speedText(player.playbackParameters.speed))
         speed.contentDescription = getString(R.string.speed, player.playbackParameters.speed)
         enable(previous, id.startsWith("lesson/") && Library.lessonParts(id).second > 1)
         enable(next, player.hasNextMediaItem())
@@ -348,7 +354,7 @@ class NowPlayingActivity : Activity() {
     }
 
     private fun weighted() = LinearLayout.LayoutParams(0, dp(60), 1f)
-    private fun columns() = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
+    private fun columns() = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
         marginStart = dp(4)
         marginEnd = dp(4)
     }

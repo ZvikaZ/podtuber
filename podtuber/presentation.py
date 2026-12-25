@@ -272,39 +272,19 @@ def make_avatar(path, rav, size=256):
     image.save(path, optimize=True)
 
 
-def _curve(start, *points):
-    """a Bezier curve (an SVG path's C or Q), as points along it"""
-    points, steps = [start, *points], 40
-    for step in range(steps + 1):
-        left = points
-        while len(left) > 1:
-            left = [tuple(a + (b - a) * step / steps for a, b in zip(one, other)) for one, other in zip(left, left[1:])]
-        yield left[0]
-
-
 def make_icon(size):
-    """the site's icon, and the app's: an open book, with sound waves over it (as index_page.FAVICON, which it's drawn by)"""
+    """the site's icon, and the app's: an open book, with sound waves over it (as index_page.FAVICON)"""
     from PIL import Image, ImageDraw
-    big = size * 4  # drawn larger, for smooth edges
-    k = big / 64
-    image = Image.new('RGB', (big, big), INK)
-    draw = ImageDraw.Draw(image)
-    book = [*_curve((10, 27), (18, 23), (26, 24), (32, 29)), *_curve((32, 29), (38, 24), (46, 23), (54, 27)),
-            *_curve((54, 52), (46, 48), (38, 49), (32, 54)), *_curve((32, 54), (26, 49), (18, 48), (10, 52))]
-    draw.polygon([(x * k, y * k) for x, y in book], fill=PAPER)
-    draw.line([(32 * k, 29 * k), (32 * k, 54 * k)], fill=INK, width=round(2.5 * k))
-    for wave in (_curve((23, 17), (32, 9), (41, 17)), _curve((18, 12), (32, 0), (46, 12))):
-        for x, y in _dense(list(wave)):
-            draw.ellipse([(x - 1.75) * k, (y - 1.75) * k, (x + 1.75) * k, (y + 1.75) * k], fill=PAPER)
-    return image.resize((size, size), Image.LANCZOS)
-
-
-def _dense(points):
-    """points close enough on a line for a round pen's marks to be one stroke"""
-    for (x, y), (to_x, to_y) in zip(points, points[1:]):
-        for part in range(12):
-            yield x + (to_x - x) * part / 12, y + (to_y - y) * part / 12
-    yield points[-1]
+    icon = Image.new('RGB', (size, size), INK)
+    draw = ImageDraw.Draw(icon)
+    k = size / 64  # the favicon's book and sound waves, drawn at this size
+    draw.polygon([(10 * k, 27 * k), (21 * k, 25 * k), (32 * k, 29 * k), (43 * k, 25 * k), (54 * k, 27 * k),
+                  (54 * k, 52 * k), (43 * k, 50 * k), (32 * k, 54 * k), (21 * k, 50 * k), (10 * k, 52 * k)], fill=PAPER)
+    draw.line([(32 * k, 29 * k), (32 * k, 54 * k)], fill=INK, width=max(1, round(2.5 * k)))
+    for radius, top in ((9, 13), (14, 7)):
+        draw.arc([(32 - radius) * k, top * k, (32 + radius) * k, (top + 2 * radius) * k], 200, 340, fill=PAPER,
+                 width=max(1, round(3.5 * k)))
+    return icon
 
 
 def make_site_images(directory, title, tagline, podcasts, ravs):
