@@ -21,8 +21,8 @@ xcrun simctl install "$SIM" "$HERE/build/App.app"
 LOG="$OUT/run.log"
 xcrun simctl launch --console-pty "$SIM" $ID -AppleLanguages "(he)" -AppleLocale he_IL -shiurimTest > "$LOG" 2>&1 &
 shots=0
-# up to 7 minutes: a slow GitHub machine takes long for a first start
-for _ in $(seq 420); do
+# up to 10 minutes: a slow GitHub machine takes long for a first start
+for _ in $(seq 600); do
   while [ "$(grep -c 'SHIURIM shot:' "$LOG" || true)" -gt "$shots" ]; do
     shots=$((shots + 1))
     name=$(grep 'SHIURIM shot:' "$LOG" | sed -n "${shots}p" | sed 's/.*SHIURIM shot: *//' | tr -dc 'a-z0-9-')
@@ -49,7 +49,18 @@ osascript -e 'tell application "System Events" to tell process "Simulator" to ge
 CAR=$(osascript -e 'tell application "System Events" to tell process "Simulator" to get {position, size} of (first window whose name contains "CarPlay")' 2>/dev/null | tr -d ' ')
 if [ -n "$CAR" ]; then
   IFS=, read -r CX CY CW CH <<< "$CAR"
-  click() { osascript -e "tell application \"System Events\" to click at {$1, $2}" >> "$OUT/carplay.log" 2>&1 || true; }
+  # a click as the mouse's (System Events' "click at" is refused there, -25204)
+  cat > "$OUT/click.swift" <<'SWIFT'
+import CoreGraphics
+import Foundation
+let at = CGPoint(x: Double(CommandLine.arguments[1])!, y: Double(CommandLine.arguments[2])!)
+for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+    CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: at, mouseButton: .left)?.post(tap: .cghidEventTap)
+    usleep(120_000)
+}
+SWIFT
+  swiftc -O "$OUT/click.swift" -o "$OUT/click" >> "$OUT/carplay.log" 2>&1 || true
+  click() { "$OUT/click" "$1" "$2" >> "$OUT/carplay.log" 2>&1 || true; }
   shot() { sleep "$2"; screencapture -x -R"$CX,$((CY + 28)),$CW,$((CH - 28))" "$OUT/car-$1.png" >> "$OUT/carplay.log" 2>&1 || true; }
   # the app's icon: the first in the second row of the car's home screen
   click $((CX + CW * 28 / 100)) $((CY + CH * 64 / 100)); shot 1-ravs 10

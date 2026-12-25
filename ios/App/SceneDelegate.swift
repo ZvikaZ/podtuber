@@ -144,11 +144,19 @@ final class SimulatorTest {
     func run() {
         Task { @MainActor in
             // the page: up to 2 minutes (a GitHub machine's simulator is slow to its first network)
-            for second in 0..<120 {
-                await wait(1)
-                let web = root?.site.webView
-                if second % 10 == 0 { log("loading", "\(second)s \(web?.url?.absoluteString ?? "no url") loading=\(web?.isLoading ?? false)") }
-                if web?.url?.scheme == "https", web?.isLoading == false { break }
+            // (and once more, if it timed out to the offline page: GitHub's network is sometimes slower still)
+            for attempt in 0..<2 {
+                if attempt > 0 {
+                    log("loading again", root?.site.webView?.url?.absoluteString ?? "no url")
+                    root?.site.webView?.load(URLRequest(url: siteURL))
+                }
+                for second in 0..<120 {
+                    await wait(1)
+                    let web = root?.site.webView
+                    if second % 10 == 0 { log("loading", "\(second)s \(web?.url?.absoluteString ?? "no url") loading=\(web?.isLoading ?? false)") }
+                    if web?.url?.scheme == "https", web?.isLoading == false { break }
+                }
+                if root?.site.webView?.url?.scheme == "https" { break }
             }
             do {
                 let (_, response) = try await URLSession.shared.data(from: siteURL)
@@ -162,11 +170,15 @@ final class SimulatorTest {
             log("mini before playing", root?.view.subviews.contains { $0 is MiniPlayerView && !$0.isHidden } ?? false)
             await shot("home")
             // a lesson, as the page's "listen" plays it: the newest one
-            let catalog: Catalog
-            do {
-                catalog = try await Site.shared.catalog()
-            } catch {
-                log("ERROR", "no catalog: \(error)")
+            var fetched: Catalog?
+            for attempt in 0..<3 where fetched == nil {
+                do {
+                    fetched = try await Site.shared.catalog()
+                } catch {
+                    log(attempt < 2 ? "catalog again" : "ERROR", "no catalog: \(error)")
+                }
+            }
+            guard let catalog = fetched else {
                 log("done", 0)
                 return
             }
@@ -177,9 +189,12 @@ final class SimulatorTest {
             }
             let lesson = "\(newest.series)/\(newest.position)"
             log("lesson", lesson)
-            _ = await js("window.ShiurimApp.play('\(lesson)')")
-            await wait(20)
             let player = Player.shared
+            for attempt in 0..<3 where player.current?.key != lesson {
+                if attempt > 0 { log("playing again", lesson) }
+                _ = await js("window.ShiurimApp.play('\(lesson)')")
+                await wait(20)
+            }
             log("playing", "\(player.wantsToPlay) at \(Int(player.position))s of \(Int(player.duration))s")
             player.skip(Player.forward * 4)
             await wait(5)
