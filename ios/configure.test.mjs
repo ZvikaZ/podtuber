@@ -37,6 +37,12 @@ test('the Info.plist: name, Hebrew, arm64, audio in the background, the fonts, u
   assert.match(p, /<key>UISupportedInterfaceOrientations<\/key>\s*<array>\s*<string>UIInterfaceOrientationPortrait<\/string>\s*<\/array>/);
   assert.match(p, /<key>ITSAppUsesNonExemptEncryption<\/key>\s*<false\/>/);
   assert.doesNotMatch(p, /armv7/);
+  // the phone's scene made by SceneDelegate.swift alone, and the car's by CarPlay.swift
+  assert.doesNotMatch(p, /UISceneStoryboardFile/);
+  assert.match(p, /<key>UIApplicationSupportsMultipleScenes<\/key>\s*<true\/>/);
+  assert.match(p, /<key>UIWindowSceneSessionRoleApplication<\/key>[\s\S]*?\$\(PRODUCT_MODULE_NAME\)\.SceneDelegate</);
+  assert.match(p, /<key>CPTemplateApplicationSceneSessionRoleApplication<\/key>\s*<array>\s*<dict>[\s\S]*?\$\(PRODUCT_MODULE_NAME\)\.CarPlaySceneDelegate<\/string>\s*<\/dict>\s*<\/array>/);
+  assert.equal((p.match(/CPTemplateApplicationSceneSessionRoleApplication/g) || []).length, 1);
   assert.match(p, /<\/dict>\s*<\/plist>\s*$/);
 });
 
@@ -52,7 +58,7 @@ test('the project: Hebrew, the bundle id, iPhone only, each of our files in four
   const sources = x.slice(x.indexOf('/* Begin PBXSourcesBuildPhase section */'), x.indexOf('/* End PBXSourcesBuildPhase section */'));
   const resources = x.slice(x.indexOf('/* Begin PBXResourcesBuildPhase section */'), x.indexOf('/* End PBXResourcesBuildPhase section */'));
   const files = [['Positions.swift', sources], ['Site.swift', sources], ['Player.swift', sources], ['Bridge.swift', sources],
-    ['PlayerViews.swift', sources], ['PrivacyInfo.xcprivacy', resources], ...FONTS.map((f) => [f, resources])];
+    ['PlayerViews.swift', sources], ['CarPlay.swift', sources], ['PrivacyInfo.xcprivacy', resources], ...FONTS.map((f) => [f, resources])];
   for (const [name, phase] of files) {
     const lines = x.split('\n').filter((l) => l.includes(name));
     assert.equal(lines.length, 4, name + ':\n' + lines.join('\n'));

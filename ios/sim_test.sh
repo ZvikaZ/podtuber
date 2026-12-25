@@ -32,6 +32,14 @@ for _ in $(seq 420); do
   grep -q "SHIURIM done" "$LOG" && break
   sleep 1
 done
+# CarPlay, as far as GitHub's Mac lets it be seen: the Simulator app's car window (I/O > External Displays > CarPlay,
+# by its menu), and its screen (best effort: it needs the runner's accessibility permission)
+open -a Simulator --args -CurrentDeviceUDID "$SIM" || true
+sleep 10
+osascript -e 'tell application "Simulator" to activate' -e 'tell application "System Events" to tell process "Simulator" to click menu item "CarPlay" of menu 1 of menu item "External Displays" of menu 1 of menu bar item "I/O" of menu bar 1' \
+  > "$OUT/carplay.log" 2>&1 || echo "no CarPlay window: $(cat "$OUT/carplay.log")"
+sleep 20
+xcrun simctl io "$SIM" screenshot --display=external "$OUT/carplay-home.png" >> "$OUT/carplay.log" 2>&1 || echo "no CarPlay screenshot: $(tail -2 "$OUT/carplay.log")"
 xcrun simctl terminate "$SIM" $ID || true
 
 grep -h "SHIURIM" "$LOG" || true

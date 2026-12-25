@@ -46,8 +46,12 @@ for try in 1 2 3; do
   rm -rf "$W/spm"; sleep 20
 done
 if [ -z "${ASC_KEY_FILE:-}" ]; then
+  # signed ad hoc, with CarPlay's entitlement (which Apple must grant before a signed build may have it): the
+  # simulator shows CarPlay only to an app that has it
   xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
-    -destination 'generic/platform=iOS Simulator' -derivedDataPath "$W/dd" "${PKGS[@]}" CODE_SIGNING_ALLOWED=NO "${VERSIONS[@]}" build
+    -destination 'generic/platform=iOS Simulator' -derivedDataPath "$W/dd" "${PKGS[@]}" "${VERSIONS[@]}" \
+    CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+    CODE_SIGN_ENTITLEMENTS=App/CarPlay.entitlements build
   cp -R "$W/dd/Build/Products/Debug-iphonesimulator/App.app" "$W/"
   echo "built $W/App.app"
   exit 0

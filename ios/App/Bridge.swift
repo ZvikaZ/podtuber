@@ -10,18 +10,36 @@ final class Bridge: NSObject, WKScriptMessageHandler {
     static let name = "shiurim"
     private static let marker = "/* shiurim bridge */"
 
-    private let contents: WKUserContentController
+    private var contents: WKUserContentController
     weak var webView: WKWebView?
     weak var presenter: UIViewController?
 
     init(configuration: WKWebViewConfiguration) {
         contents = configuration.userContentController
         super.init()
-        contents.add(WeakHandler(self), name: Bridge.name)
+        listen()
         install()
         NotificationCenter.default.addObserver(self, selector: #selector(positionsChanged), name: .positionsChanged,
                                                object: nil)
     }
+
+    /// the web view Capacitor made, before it loads the site: its own content controller (which Capacitor may have set
+    /// after the configuration was made, dropping what was added to the one before)
+    func attach(_ webView: WKWebView) {
+        self.webView = webView
+        contents = webView.configuration.userContentController
+        listen()
+        install()
+        if webView.url != nil { webView.reload() }  // (a page that began loading before has no window.ShiurimApp)
+    }
+
+    private func listen() {
+        contents.removeScriptMessageHandler(forName: Bridge.name)  // (adding a name twice raises)
+        contents.add(WeakHandler(self), name: Bridge.name)
+    }
+
+    /// (for the simulator test)
+    var installed: Bool { webView?.configuration.userContentController.userScripts.contains { $0.source.hasPrefix(Bridge.marker) } ?? false }
 
     private func state() -> String {
         let state: [String: Any] = ["p": Positions.shared.all(), "recent": Positions.shared.recent()]

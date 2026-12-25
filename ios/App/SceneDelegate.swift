@@ -102,7 +102,7 @@ final class SiteViewController: CAPBridgeViewController {
     }
 
     override func capacitorDidLoad() {
-        shiurim?.webView = webView
+        if let webView = webView { shiurim?.attach(webView) }
         shiurim?.presenter = self
         webView?.allowsBackForwardNavigationGestures = true  // a swipe from the screen's edge goes back in the site
         webView?.isOpaque = false
@@ -153,7 +153,8 @@ final class SimulatorTest {
             } catch {
                 log("network error", error)
             }
-            await wait(3)
+            await wait(10)  // (drawn a while after it has loaded)
+            log("bridge installed", root?.site.shiurim?.installed ?? false)
             log("page", await js("JSON.stringify({title: document.title, app: !!window.ShiurimApp, inApp: document.documentElement.classList.contains('in-app'), url: location.href})") ?? "none")
             log("mini before playing", root?.view.subviews.contains { $0 is MiniPlayerView && !$0.isHidden } ?? false)
             await shot("home")

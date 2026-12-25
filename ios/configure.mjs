@@ -15,7 +15,8 @@ export const NAME = 'שיעורים לדרך';
 const PAPER = 'red="0.933" green="0.945" blue="0.941"';
 
 // our files, copied into the project's App folder: [name, Xcode's file type, build phase]
-const SWIFT = ['SceneDelegate.swift', 'Positions.swift', 'Site.swift', 'Player.swift', 'Bridge.swift', 'PlayerViews.swift'];
+const SWIFT = ['SceneDelegate.swift', 'Positions.swift', 'Site.swift', 'Player.swift', 'Bridge.swift', 'PlayerViews.swift',
+  'CarPlay.swift'];
 export const FONTS = ['Heebo-400.ttf', 'Heebo-500.ttf', 'Heebo-600.ttf', 'FrankRuhlLibre-600.ttf'];
 const ADDED = [
   ...SWIFT.filter((f) => f !== 'SceneDelegate.swift').map((f) => [f, 'sourcecode.swift', 'Sources']),
@@ -59,6 +60,17 @@ function infoPlist(file) {
     '<key>UISupportedInterfaceOrientations</key>\n\t' + array(['UIInterfaceOrientationPortrait']), 'UISupportedInterfaceOrientations');
   // only https of the system's own: no export-compliance question at each upload
   s = plistKey(s, 'ITSAppUsesNonExemptEncryption', '<false/>');
+  // the scenes: the phone's window, made by SceneDelegate.swift itself (not by the template's storyboard, whose own
+  // Capacitor view would be a second one), and the car's (CarPlay.swift)
+  s = s.replace(/\s*<key>UISceneStoryboardFile<\/key>\s*<string>Main<\/string>/, '');
+  s = sub(s, /(<key>UIApplicationSupportsMultipleScenes<\/key>\s*)<(true|false)\/>/, '$1<true/>', 'UIApplicationSupportsMultipleScenes');
+  if (!s.includes('CPTemplateApplicationSceneSessionRoleApplication')) {
+    s = sub(s, /(<key>UIWindowSceneSessionRoleApplication<\/key>\s*<array>[\s\S]*?<\/array>)/, '$1\n'
+      + '      <key>CPTemplateApplicationSceneSessionRoleApplication</key>\n      <array>\n        <dict>\n'
+      + '          <key>UISceneConfigurationName</key>\n          <string>CarPlay</string>\n'
+      + '          <key>UISceneDelegateClassName</key>\n          <string>$(PRODUCT_MODULE_NAME).CarPlaySceneDelegate</string>\n'
+      + '        </dict>\n      </array>', 'the phone\'s scene');
+  }
   fs.writeFileSync(file, s);
 }
 
@@ -101,6 +113,8 @@ export function configure(dir, icon) {
   need(path.join(app, 'SceneDelegate.swift'));
   for (const f of SWIFT) fs.copyFileSync(need(path.join(HERE, 'App', f)), path.join(app, f));
   fs.copyFileSync(need(path.join(HERE, 'PrivacyInfo.xcprivacy')), path.join(app, 'PrivacyInfo.xcprivacy'));
+  // CarPlay's entitlement: given to the simulator's build only (build.sh), until Apple grants it to the app
+  fs.copyFileSync(need(path.join(HERE, 'CarPlay.entitlements')), path.join(app, 'CarPlay.entitlements'));
   for (const f of FONTS) fs.copyFileSync(need(path.join(HERE, 'fonts', f)), path.join(app, f));
   fs.copyFileSync(need(icon), need(path.join(app, 'Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png')));
   infoPlist(need(path.join(app, 'Info.plist')));
