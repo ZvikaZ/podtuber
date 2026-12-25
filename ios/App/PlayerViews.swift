@@ -150,7 +150,8 @@ final class MiniPlayerView: UIView {
         set(subtitleLabel, player.about)
         if face.image !== player.face { face.image = player.face }
         let playing = player.wantsToPlay
-        play.setImage(Theme.symbol(playing ? "pause.fill" : "play.fill", 18, weight: .bold, flipped: !playing), for: .normal)
+        play.setImage(Theme.symbol(playing ? "pause.fill" : "play.fill", 18, weight: .bold), for: .normal)
+        play.transform = playing ? .identity : CGAffineTransform(scaleX: -1, y: 1)  // (play points left, the way Hebrew goes; the circle is the same)
         play.accessibilityLabel = playing ? "השהיה" : "ניגון"
         openArea.accessibilityLabel = "\(player.title), \(player.about)"
         progress.progress = player.duration > 0 ? Float(player.position / player.duration) : 0
@@ -359,7 +360,8 @@ final class NowPlayingViewController: UIViewController {
         elapsed.text = clock(dragging ? Double(slider.value) : player.position)
         remaining.text = duration > 0 ? clock(duration) : ""
         let playing = player.wantsToPlay
-        play.setImage(Theme.symbol(playing ? "pause.fill" : "play.fill", 30, weight: .bold, flipped: !playing), for: .normal)
+        play.setImage(Theme.symbol(playing ? "pause.fill" : "play.fill", 30, weight: .bold), for: .normal)
+        play.transform = playing ? .identity : CGAffineTransform(scaleX: -1, y: 1)  // (play points left, the way Hebrew goes; the circle is the same)
         play.accessibilityLabel = playing ? "השהיה" : "ניגון"
         for (button, enabled) in [(previousButton, player.hasPrevious), (nextButton, player.hasNext)] {
             button.isEnabled = enabled

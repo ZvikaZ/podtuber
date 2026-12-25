@@ -38,8 +38,11 @@ open -a Simulator --args -CurrentDeviceUDID "$SIM" || true
 sleep 10
 osascript -e 'tell application "Simulator" to activate' -e 'tell application "System Events" to tell process "Simulator" to click menu item "CarPlay" of menu 1 of menu item "External Displays" of menu 1 of menu bar item "I/O" of menu bar 1' \
   > "$OUT/carplay.log" 2>&1 || echo "no CarPlay window: $(cat "$OUT/carplay.log")"
-sleep 20
+sleep 40
 xcrun simctl io "$SIM" screenshot --display=external "$OUT/carplay-home.png" >> "$OUT/carplay.log" 2>&1 || echo "no CarPlay screenshot: $(tail -2 "$OUT/carplay.log")"
+# (simctl's picture of the car's screen may be black: the Mac's screen too, with the car's window on it)
+screencapture -x "$OUT/carplay-desktop.png" >> "$OUT/carplay.log" 2>&1 || echo "no screen capture"
+osascript -e 'tell application "System Events" to tell process "Simulator" to get {name, position, size} of every window' >> "$OUT/carplay.log" 2>&1 || true
 xcrun simctl terminate "$SIM" $ID || true
 
 grep -h "SHIURIM" "$LOG" || true
