@@ -43,6 +43,20 @@ xcrun simctl io "$SIM" screenshot --display=external "$OUT/carplay-home.png" >> 
 # (simctl's picture of the car's screen may be black: the Mac's screen too, with the car's window on it)
 screencapture -x "$OUT/carplay-desktop.png" >> "$OUT/carplay.log" 2>&1 || echo "no screen capture"
 osascript -e 'tell application "System Events" to tell process "Simulator" to get {name, position, size} of every window' >> "$OUT/carplay.log" 2>&1 || true
+# into the app on the car's screen, by clicks on the car's window (where its icon and rows are, on the screen of GitHub's
+# Mac: the window is at the top middle of a 1920x1080 screen): the app, its first row (a rav), his first series, its
+# first lesson, which plays and shows the now playing screen
+CAR=$(osascript -e 'tell application "System Events" to tell process "Simulator" to get {position, size} of (first window whose name contains "CarPlay")' 2>/dev/null | tr -d ' ')
+if [ -n "$CAR" ]; then
+  IFS=, read -r CX CY CW CH <<< "$CAR"
+  click() { osascript -e "tell application \"System Events\" to click at {$1, $2}" >> "$OUT/carplay.log" 2>&1 || true; }
+  shot() { sleep "$2"; screencapture -x -R"$CX,$((CY + 28)),$CW,$((CH - 28))" "$OUT/car-$1.png" >> "$OUT/carplay.log" 2>&1 || true; }
+  # the app's icon: the first in the second row of the car's home screen
+  click $((CX + CW * 28 / 100)) $((CY + CH * 64 / 100)); shot 1-ravs 10
+  click $((CX + CW * 60 / 100)) $((CY + CH * 40 / 100)); shot 2-rav 8
+  click $((CX + CW * 60 / 100)) $((CY + CH * 40 / 100)); shot 3-series 10
+  click $((CX + CW * 60 / 100)) $((CY + CH * 40 / 100)); shot 4-playing 15
+fi
 xcrun simctl terminate "$SIM" $ID || true
 
 grep -h "SHIURIM" "$LOG" || true

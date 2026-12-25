@@ -118,7 +118,10 @@ final class SimulatorTest {
     private weak var root: RootViewController?
     init(root: RootViewController) { self.root = root }
 
-    private func log(_ key: String, _ value: Any) { print("SHIURIM \(key): \(value)") }
+    private func log(_ key: String, _ value: Any) {
+        print("SHIURIM \(key): \(value)")
+        fflush(stdout)  // (at once: the script takes its screenshots by these lines)
+    }
 
     private func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
 
