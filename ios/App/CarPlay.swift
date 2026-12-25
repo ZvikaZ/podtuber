@@ -67,7 +67,7 @@ final class CarPlayScreens: NSObject {
         newest.updateSections([CPListSection(items: catalog.newest.prefix(limit).compactMap { item -> CPListItem? in
             guard let series = catalog.series[item.series] else { return nil }
             return lessonItem(key: "\(item.series)/\(item.position)", title: item.title, detail: series.rav + " · " + series.name,
-                              series: series, catalog: catalog)
+                              series: series, catalog: catalog, url: item.url)
         })])
         await fillListening(catalog)
     }

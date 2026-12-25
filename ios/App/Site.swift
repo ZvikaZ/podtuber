@@ -21,6 +21,8 @@ struct Series {
 struct Newest {
     let series: String
     let position: Int
+    let title: String
+    let url: String
 }
 
 struct Lesson {
@@ -70,7 +72,7 @@ struct Catalog {
         }
         let newest = (json["newest"] as? [[String: Any]] ?? []).compactMap { item -> Newest? in
             guard let s = item["series"] as? String, let p = item["position"] as? Int else { return nil }
-            return Newest(series: s, position: p)
+            return Newest(series: s, position: p, title: item["title"] as? String ?? "", url: item["url"] as? String ?? "")
         }
         return Catalog(series: series, ravImages: images, newest: newest)
     }
