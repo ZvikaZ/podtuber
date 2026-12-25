@@ -121,5 +121,47 @@ class RavFilterTest(unittest.TestCase):
                          '<option value="הרב אורי שרקי">הרב אורי שרקי</option>', rav_options(ravs))
 
 
+@unittest.skipUnless(shutil.which('node'), 'needs Node')
+class SeriesPageTest(unittest.TestCase):
+    def run_script(self, names, test, given=''):
+        functions = ''
+        for name in names:
+            start = SCRIPT.index(f'function {name}(')
+            functions += SCRIPT[start:SCRIPT.index('\n}\n', start) + 2] + '\n'
+        program = f"{given}\n{functions}\nconsole.log(JSON.stringify((() => {{ {test} }})()));"
+        result = subprocess.run(['node', '-e', program], capture_output=True, text=True, encoding='utf8', check=True)
+        return json.loads(result.stdout)
+
+    def test_a_series_goes_on_from_the_lesson_heard_last(self):
+        states = "const of = heard => position => heard[position] || '';"
+        self.assertEqual([1, 3, 4, 2, 1], self.run_script(['nextLesson'], states + """return [
+            nextLesson(5, of({}), undefined),                        // nothing was heard
+            nextLesson(5, of({1: 'heard', 3: 'started'}), 3),        // in the middle of the third
+            nextLesson(5, of({3: 'heard'}), 3),                      // heard to its end
+            nextLesson(5, of({1: 'heard', 5: 'heard'}), 5),          // the last was: the first not heard
+            nextLesson(2, of({1: 'heard', 2: 'heard'}), 2)];         // all were
+            """))
+
+    def test_whats_left_of_a_lesson_is_told_in_minutes(self):
+        given = "const TEXTS = {remaining: '{count}'}, fill = (text, values) => text.replace('{count}', values.count);"
+        program = """return [remaining('40', 25), remaining('40', 99), remaining('', 25), remaining('40', 0)];"""
+        self.assertEqual(['30', '1', '', ''], self.run_script(['remaining'], program, given))
+
+    def test_series_of_one_name_are_listed_under_it_by_their_years(self):
+        program = """const list = [['אורות', 'א'], ['אורות', 'ב'], ['אורות', ''], ['בראשית', 'ג']].map(([title, years]) => ({title, years}));
+            const many = [...list, ...Array.from({length: 30}, (_, n) => ({title: 'ת' + n, years: ''}))];
+            return [indexed(list).map(([letter, , again]) => [letter, again]), indexed(many).map(([letter]) => letter).filter(Boolean)];"""
+        few, letters = self.run_script(['indexed'], program, 'const normalize = text => text;')
+        self.assertEqual([['', False], ['', True], ['', False], ['', False]], few)  # (few series need no letters)
+        self.assertEqual(['א', 'ב', 'ת'], letters)
+
+    def test_an_app_from_before_the_page_asked_whats_playing_still_shows_it(self):
+        self.assertEqual([{}, {}, {'lesson': 'a/1'}], self.run_script(['inPlayer'], """
+            const done = [inPlayer()];
+            app = null; done.push(inPlayer());
+            app = {current: () => '{"lesson":"a/1"}'}; done.push(inPlayer());
+            return done;""", 'let app = {};'))
+
+
 if __name__ == '__main__':
     unittest.main()

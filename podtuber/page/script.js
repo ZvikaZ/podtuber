@@ -164,6 +164,7 @@ $('help-open').onclick = $('promo-open').onclick = openHelp;
 if (app) {
   // the app is here already: only how to have it in the car
   $('help').querySelectorAll('.download').forEach(step => step.remove());
+  $('help').querySelector('.android h3').textContent = TEXTS.in_car;
   if (app.platform === 'ios') $('help').querySelector('.android').remove();  // the iPhone's app (ios/)
   // installed from Google Play, Android Auto shows it as it is (fromPlay: of apps since it was added)
   if (app.fromPlay && app.fromPlay()) for (const step of $('help').querySelectorAll('.sideload')) step.remove();
@@ -780,7 +781,10 @@ function titleInBar() {  // a series' name is in the bar once its own title is o
   const heading = document.querySelector('#series:not([hidden]) h1');
   $('bar-title').classList.toggle('shown', !!heading && heading.getBoundingClientRect().bottom < $('bar').offsetHeight);
 }
-window.addEventListener('scroll', () => { toTop.hidden = scrollY < 1500; titleInBar(); }, {passive: true});
+window.addEventListener('scroll', () => {  // (and not over the page's foot)
+  toTop.hidden = scrollY < 1500 || document.querySelector('footer').getBoundingClientRect().top < innerHeight;
+  titleInBar();
+}, {passive: true});
 toTop.onclick = () => window.scrollTo({top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 
 $('new').append(...NEWEST.map(([lesson, title, about, date, minutes, url]) =>
