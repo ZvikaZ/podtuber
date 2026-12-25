@@ -140,13 +140,34 @@ final class SimulatorTest {
 
     func run() {
         Task { @MainActor in
-            await wait(15)
+            // the page: up to 2 minutes (a GitHub machine's simulator is slow to its first network)
+            for second in 0..<120 {
+                await wait(1)
+                let web = root?.site.webView
+                if second % 10 == 0 { log("loading", "\(second)s \(web?.url?.absoluteString ?? "no url") loading=\(web?.isLoading ?? false)") }
+                if web?.url?.scheme == "https", web?.isLoading == false { break }
+            }
+            do {
+                let (_, response) = try await URLSession.shared.data(from: siteURL)
+                log("network", (response as? HTTPURLResponse)?.statusCode ?? -1)
+            } catch {
+                log("network error", error)
+            }
+            await wait(3)
             log("page", await js("JSON.stringify({title: document.title, app: !!window.ShiurimApp, inApp: document.documentElement.classList.contains('in-app'), url: location.href})") ?? "none")
             log("mini before playing", root?.view.subviews.contains { $0 is MiniPlayerView && !$0.isHidden } ?? false)
             await shot("home")
             // a lesson, as the page's "listen" plays it: the newest one
-            guard let catalog = try? await Site.shared.catalog(), let newest = catalog.newest.first else {
-                log("ERROR", "no catalog")
+            let catalog: Catalog
+            do {
+                catalog = try await Site.shared.catalog()
+            } catch {
+                log("ERROR", "no catalog: \(error)")
+                log("done", 0)
+                return
+            }
+            guard let newest = catalog.newest.first else {
+                log("ERROR", "no newest lesson")
                 log("done", 0)
                 return
             }

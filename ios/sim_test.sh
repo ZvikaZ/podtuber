@@ -21,8 +21,8 @@ xcrun simctl install "$SIM" "$HERE/build/App.app"
 LOG="$OUT/run.log"
 xcrun simctl launch --console-pty "$SIM" $ID -AppleLanguages "(he)" -AppleLocale he_IL -shiurimTest > "$LOG" 2>&1 &
 shots=0
-# up to 5 minutes: a slow GitHub machine takes long for a first start
-for _ in $(seq 300); do
+# up to 7 minutes: a slow GitHub machine takes long for a first start
+for _ in $(seq 420); do
   while [ "$(grep -c 'SHIURIM shot:' "$LOG" || true)" -gt "$shots" ]; do
     shots=$((shots + 1))
     name=$(grep 'SHIURIM shot:' "$LOG" | sed -n "${shots}p" | sed 's/.*SHIURIM shot: *//' | tr -dc 'a-z0-9-')
