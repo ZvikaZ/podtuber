@@ -64,7 +64,7 @@ final class CarPlayScreens: NSObject {
             return
         }
         ravs.updateSections([CPListSection(items: ravItems(catalog))])
-        newest.updateSections([CPListSection(items: catalog.newest.prefix(limit).compactMap { item in
+        newest.updateSections([CPListSection(items: catalog.newest.prefix(limit).compactMap { item -> CPListItem? in
             guard let series = catalog.series[item.series] else { return nil }
             return lessonItem(key: "\(item.series)/\(item.position)", title: item.title, detail: series.rav + " · " + series.name,
                               series: series, catalog: catalog)
