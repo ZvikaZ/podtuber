@@ -89,6 +89,15 @@ test('our Swift: the simulator test only in a debug build; the fonts as configur
   for (const font of FONTS) assert.ok(fs.existsSync(path.join(HERE, 'fonts', font)), font);
 });
 
+test('the car\'s scene to CarPlay\'s delegate, the phone\'s to SceneDelegate (the template gives every scene to SceneDelegate)', async () => {
+  const dir = await configured();
+  const s = read(path.join(dir, 'App/AppDelegate.swift'));
+  assert.match(s, /config\.delegateClass = connectingSceneSession\.role\.rawValue == "CPTemplateApplicationSceneSessionRoleApplication"\s*\? CarPlaySceneDelegate\.self : SceneDelegate\.self/);
+  assert.equal((s.match(/config\.delegateClass/g) || []).length, 1);
+  configure(dir, path.join(dir, 'icon.png'));
+  assert.equal(read(path.join(dir, 'App/AppDelegate.swift')), s);
+});
+
 test('the icon and the launch screen', async () => {
   const dir = await configured();
   assert.deepEqual(fs.readFileSync(path.join(dir, 'App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png')),

@@ -107,6 +107,17 @@ function launchScreen(file) {
   fs.writeFileSync(file, s);
 }
 
+// The template's AppDelegate gives every scene to SceneDelegate, the car's too, which CarPlay then finds no delegate of
+// its own in ("App does not support any CarPlay template connection"): the car's scene to CarPlaySceneDelegate
+function appDelegate(file) {
+  let s = fs.readFileSync(file, 'utf8');
+  if (s.includes('CarPlaySceneDelegate')) return;
+  s = sub(s, /config\.delegateClass = SceneDelegate\.self/,
+    'config.delegateClass = connectingSceneSession.role.rawValue == "CPTemplateApplicationSceneSessionRoleApplication"\n'
+    + '            ? CarPlaySceneDelegate.self : SceneDelegate.self', 'AppDelegate\'s scene delegate');
+  fs.writeFileSync(file, s);
+}
+
 export function configure(dir, icon) {
   const app = path.join(dir, 'App');
   const need = (f) => { if (!fs.existsSync(f)) throw new Error('configure.mjs: ' + f + ' not found'); return f; };
@@ -118,6 +129,7 @@ export function configure(dir, icon) {
   for (const f of FONTS) fs.copyFileSync(need(path.join(HERE, 'fonts', f)), path.join(app, f));
   fs.copyFileSync(need(icon), need(path.join(app, 'Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png')));
   infoPlist(need(path.join(app, 'Info.plist')));
+  appDelegate(need(path.join(app, 'AppDelegate.swift')));
   project(need(path.join(dir, 'App.xcodeproj/project.pbxproj')));
   launchScreen(need(path.join(app, 'Base.lproj/LaunchScreen.storyboard')));
 }
