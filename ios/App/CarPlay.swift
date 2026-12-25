@@ -14,6 +14,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
                                   didConnect interfaceController: CPInterfaceController) {
         car = CarPlayScreens(interfaceController)
         car?.start()
+        print("SHIURIM car: connected")  // (for the simulator test)
+        fflush(stdout)
     }
 
     func templateApplicationScene(_ templateApplicationScene: CPTemplateApplicationScene,
@@ -63,7 +65,10 @@ final class CarPlayScreens: NSObject {
             for list in [ravs, newest, listening] { list.emptyViewTitleVariants = ["אין חיבור לאתר"] }
             return
         }
-        ravs.updateSections([CPListSection(items: ravItems(catalog))])
+        let ravList = ravItems(catalog)
+        ravs.updateSections([CPListSection(items: ravList)])
+        print("SHIURIM car: \(ravList.count) ravs, \(catalog.newest.count) newest")
+        fflush(stdout)
         newest.updateSections([CPListSection(items: catalog.newest.prefix(limit).compactMap { item -> CPListItem? in
             guard let series = catalog.series[item.series] else { return nil }
             return lessonItem(key: "\(item.series)/\(item.position)", title: item.title, detail: series.rav + " · " + series.name,

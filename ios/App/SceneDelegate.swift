@@ -135,10 +135,24 @@ final class SimulatorTest {
         }
     }
 
+    private var shots = 0
+
+    /// a screenshot: the app's own picture of its window, taken now (Documents/shots/<n>-<name>.png, which the script
+    /// copies out); and the simulator's, which the script takes when it sees the line (its console comes late)
     @MainActor
     private func shot(_ name: String) async {
+        await wait(3)  // (what was just opened, drawn)
+        shots += 1
+        if let window = root?.view.window {
+            let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("shots")
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try? picture.pngData()?.write(to: folder.appendingPathComponent("\(shots)-\(name).png"))
+        }
         log("shot", name)
-        await wait(10)  // the script takes the screenshot meanwhile (its console reaches the script a few seconds late)
+        await wait(10)
     }
 
     func run() {

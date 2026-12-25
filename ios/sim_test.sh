@@ -62,13 +62,19 @@ SWIFT
   swiftc -O "$OUT/click.swift" -o "$OUT/click" >> "$OUT/carplay.log" 2>&1 || true
   click() { "$OUT/click" "$1" "$2" >> "$OUT/carplay.log" 2>&1 || true; }
   shot() { sleep "$2"; screencapture -x -R"$CX,$((CY + 28)),$CW,$((CH - 28))" "$OUT/car-$1.png" >> "$OUT/carplay.log" 2>&1 || true; }
-  click $((CX + CW * 85 / 100)) $((CY + CH * 85 / 100)); sleep 2  # (the first click only brings the window forward)
+  # the car's window forward (else the first clicks only bring the app, then the window, forward)
+  osascript -e 'tell application "Simulator" to activate' -e 'tell application "System Events" to tell process "Simulator" to perform action "AXRaise" of (first window whose name contains "CarPlay")' >> "$OUT/carplay.log" 2>&1 || true
+  sleep 2
+  click $((CX + CW * 85 / 100)) $((CY + CH * 85 / 100)); sleep 2
+  click $((CX + CW * 85 / 100)) $((CY + CH * 85 / 100)); sleep 2
   # the app's icon: the first in the second row of the car's home screen
   click $((CX + CW * 28 / 100)) $((CY + CH * 64 / 100)); shot 1-ravs 10
   click $((CX + CW * 60 / 100)) $((CY + CH * 40 / 100)); shot 2-rav 8
   click $((CX + CW * 60 / 100)) $((CY + CH * 40 / 100)); shot 3-series 10
   click $((CX + CW * 60 / 100)) $((CY + CH * 40 / 100)); shot 4-playing 15
 fi
+# the app's own screenshots, taken at their steps
+cp -R "$(xcrun simctl get_app_container "$SIM" $ID data)/Documents/shots" "$OUT/app" || echo "no app screenshots"
 xcrun simctl terminate "$SIM" $ID || true
 
 grep -h "SHIURIM" "$LOG" || true
