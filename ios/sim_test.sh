@@ -68,7 +68,12 @@ SWIFT
   click $((CX + CW * 85 / 100)) $((CY + CH * 85 / 100)); sleep 2
   click $((CX + CW * 85 / 100)) $((CY + CH * 85 / 100)); sleep 2
   # the app's icon: the first in the second row of the car's home screen
+  click $((CX + CW * 28 / 100)) $((CY + CH * 64 / 100)); shot 0-tapped 2
   click $((CX + CW * 28 / 100)) $((CY + CH * 64 / 100)); shot 1-ravs 10
+  # what the system said of it (the app's car scene, CarPlay's launching it)
+  xcrun simctl spawn "$SIM" log show --last 3m --style compact \
+    --predicate 'process == "App" OR eventMessage CONTAINS[c] "shiurim" OR (process == "CarPlay" AND messageType >= 16)' \
+    > "$OUT/carplay-system.log" 2>&1 || true
   click $((CX + CW * 60 / 100)) $((CY + CH * 40 / 100)); shot 2-rav 8
   click $((CX + CW * 60 / 100)) $((CY + CH * 40 / 100)); shot 3-series 10
   click $((CX + CW * 60 / 100)) $((CY + CH * 40 / 100)); shot 4-playing 15

@@ -141,7 +141,7 @@ final class SimulatorTest {
     /// copies out); and the simulator's, which the script takes when it sees the line (its console comes late)
     @MainActor
     private func shot(_ name: String) async {
-        await wait(3)  // (what was just opened, drawn)
+        await wait(7)  // (what was just opened, drawn)
         shots += 1
         if let window = root?.view.window {
             let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
