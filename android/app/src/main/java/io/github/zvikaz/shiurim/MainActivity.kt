@@ -35,6 +35,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import org.json.JSONArray
+import org.json.JSONObject
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
@@ -159,11 +160,11 @@ class MainActivity : Activity() {
         else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
-    /** what's playing, always in view: its cover and name, which open the full player, and play or pause */
+    /** what's playing, always in view: its rav and name, which open the full player, and play or pause */
     private fun makeMiniPlayer(): LinearLayout {
-        miniCover = cover()
-        miniTitle = label(16f, R.color.text, R.font.heebo_600, 1)
-        miniSubtitle = label(14f, R.color.muted, R.font.heebo_400, 1)
+        miniCover = cover().apply { background = rounded(R.color.raised, 0) }  // his portrait, with his cloth as its spine
+        miniTitle = label(16f, R.color.text, R.font.sans_600, 1)
+        miniSubtitle = label(14f, R.color.muted, R.font.sans_400, 1)
         val words = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
@@ -174,7 +175,7 @@ class MainActivity : Activity() {
         miniProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 1000
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            progressTintList = ColorStateList.valueOf(getColor(R.color.accent))
+            progressTintList = ColorStateList.valueOf(getColor(R.color.progress))
             progressBackgroundTintList = ColorStateList.valueOf(getColor(R.color.control))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
@@ -208,14 +209,28 @@ class MainActivity : Activity() {
             miniPlayerShown(player.mediaItemCount, player.playWhenReady, positions.recent().isNotEmpty())
         miniPlayer.visibility = if (shown) View.VISIBLE else View.GONE
         underBars.setBackgroundColor(getColor(if (shown) R.color.surface else R.color.background))
+        tellPage(player?.takeIf { shown })
         if (player == null || !shown) return
         val metadata = player.mediaMetadata
-        set(miniTitle, metadata.title?.let(::typeset) ?: getString(R.string.app_name))
+        set(miniTitle, metadata.title?.let { lessonTitle(player.currentMediaItem?.mediaId.orEmpty(), it) } ?: getString(R.string.app_name))
         set(miniSubtitle, about(metadata))
-        miniCover.load(metadata.artworkUri)
+        miniCover.load(metadata.extras?.getString(FACE)?.let(Uri::parse) ?: metadata.artworkUri)
         miniPlay.setImageResource(if (player.isPlaying) R.drawable.ic_pause else R.drawable.ic_play_rtl)
         miniPlay.contentDescription = getString(if (player.isPlaying) R.string.pause else R.string.play)
         miniProgress.progress = if (player.duration > 0) (player.currentPosition * 1000 / player.duration).toInt() else 0
+    }
+
+    /** what's in the mini player, for the page to mark it in its lists: {"lesson": "<series id>/<number>", "playing": true} */
+    @Volatile private var current = "{}"
+
+    private fun tellPage(player: Player?) {
+        val id = player?.currentMediaItem?.mediaId.orEmpty()
+        val now = if (player == null || !id.startsWith("lesson/")) "{}" else JSONObject()
+            .put("lesson", Library.lessonKey(id))
+            .put("playing", player.playWhenReady && player.playbackState != Player.STATE_ENDED).toString()
+        if (now == current) return
+        current = now
+        web.evaluateJavascript("window.playerChanged && playerChanged()", null)
     }
 
     /** (only when it's changed: it's asked twice a second, and a screen reader would say it again) */
@@ -288,6 +303,10 @@ class MainActivity : Activity() {
         fun share(title: String, url: String) {
             if (url.startsWith(BuildConfig.SITE_URL)) runOnUiThread { share(this@MainActivity, title, url) }
         }
+
+        /** the lesson in the mini player, and whether it's playing; the page's playerChanged() is called when it changes */
+        @JavascriptInterface
+        fun current(): String = this@MainActivity.current
 
         @JavascriptInterface
         fun recent(): String = JSONArray(positions.recent()).toString()

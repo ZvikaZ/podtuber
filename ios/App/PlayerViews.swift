@@ -170,11 +170,11 @@ final class NowPlayingViewController: UIViewController {
     private let elapsed = Theme.label(Theme.body(15), Theme.muted)
     private let remaining = Theme.label(Theme.body(15), Theme.muted)
     private let speed = UIButton(type: .system)
-    private let previous = UIButton(type: .system)
+    private let previousButton = UIButton(type: .system)
     private let back = UIButton(type: .system)
     private let play = UIButton(type: .system)
     private let forward = UIButton(type: .system)
-    private let next = UIButton(type: .system)
+    private let nextButton = UIButton(type: .system)
     private var heard: UIButton!
     private var dragging = false
     private var timer: Timer?
@@ -211,15 +211,15 @@ final class NowPlayingViewController: UIViewController {
         times.semanticContentAttribute = .forceRightToLeft
 
         // previous lesson, back 10, play, forward 30, next lesson: from the right, the way Hebrew goes
-        control(previous, "forward.end.fill", 22, "השיעור הקודם", #selector(previousTapped))
+        control(previousButton, "forward.end.fill", 22, "השיעור הקודם", #selector(previousTapped))
         control(back, "gobackward.10", 28, "10 שניות אחורה", #selector(backTapped))
         control(forward, "goforward.30", 28, "30 שניות קדימה", #selector(forwardTapped))
-        control(next, "backward.end.fill", 22, "השיעור הבא", #selector(nextTapped))
+        control(nextButton, "backward.end.fill", 22, "השיעור הבא", #selector(nextTapped))
         play.tintColor = Theme.onAccent
         play.backgroundColor = Theme.accent
         play.layer.cornerRadius = 38
         play.addTarget(self, action: #selector(playTapped), for: .touchUpInside)
-        let controls = UIStackView(arrangedSubviews: [previous, back, play, forward, next])
+        let controls = UIStackView(arrangedSubviews: [previousButton, back, play, forward, nextButton])
         controls.distribution = .equalSpacing
         controls.alignment = .center
         controls.semanticContentAttribute = .forceRightToLeft
@@ -340,10 +340,10 @@ final class NowPlayingViewController: UIViewController {
         let playing = player.wantsToPlay
         play.setImage(Theme.symbol(playing ? "pause.fill" : "play.fill", 30, weight: .bold, flipped: !playing), for: .normal)
         play.accessibilityLabel = playing ? "השהיה" : "ניגון"
-        previous.isEnabled = player.hasPrevious
-        next.isEnabled = player.hasNext
-        previous.tintColor = player.hasPrevious ? Theme.text : Theme.control.withAlphaComponent(0.5)
-        next.tintColor = player.hasNext ? Theme.text : Theme.control.withAlphaComponent(0.5)
+        previousButton.isEnabled = player.hasPrevious
+        nextButton.isEnabled = player.hasNext
+        previousButton.tintColor = player.hasPrevious ? Theme.text : Theme.control.withAlphaComponent(0.5)
+        nextButton.tintColor = player.hasNext ? Theme.text : Theme.control.withAlphaComponent(0.5)
         let isHeard = player.currentIsHeard
         var configuration = heard.configuration
         configuration?.image = Theme.symbol(isHeard ? "arrow.uturn.backward" : "checkmark", 20)

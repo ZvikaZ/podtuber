@@ -64,14 +64,14 @@ fun Context.cover() = ImageView(this).apply {
 }
 
 /** shows a lesson's cover, once it's loaded, unless another lesson's was asked for meanwhile */
-fun ImageView.load(uri: Uri?) {
-    if (tag == uri) return
+fun ImageView.load(uri: Uri?, loaded: (Boolean) -> Unit = {}) {
+    if (tag == uri && uri != null) return
     tag = uri
     setImageDrawable(null)
-    if (uri == null) return
+    if (uri == null) return loaded(false)
     Thread {
         val bitmap = runCatching { context.contentResolver.openInputStream(uri)?.use(BitmapFactory::decodeStream) }.getOrNull()
-        post { if (tag == uri) { if (bitmap != null) setImageBitmap(bitmap) else tag = null } }
+        post { if (tag == uri) { if (bitmap != null) setImageBitmap(bitmap) else tag = null; loaded(bitmap != null) } }
     }.start()
 }
 
@@ -93,6 +93,20 @@ fun about(metadata: MediaMetadata) =
     typeset(metadata.extras?.getString(ABOUT) ?: metadata.artist ?: metadata.subtitle ?: "")
 
 const val ABOUT = "about"  // in a lesson's extras
+const val FACE = "face"  // and there, the uri of its rav's small image
+
+/** a lesson's name, without its number in its series ("16. ..."), which is told by itself */
+fun lessonTitle(id: String, title: CharSequence): String {
+    val number = if (id.startsWith("lesson/")) "${id.substringAfterLast('/')}. " else ""
+    return typeset(title.toString().removePrefix(number))
+}
+
+/** a lesson's date, of its details ("date · 40 דק'"): its length is told by the player's bar */
+fun lessonDate(details: CharSequence?) =
+    typeset(details?.split(" · ")?.firstOrNull { !it.matches(Regex("\\d+ דק'")) }.orEmpty())
+
+/** whether a cover says what series it's of: a series' own does, and a rav's image (for one with none) doesn't */
+fun coverNames(path: String?) = path != null && path.startsWith("/art/") && !path.startsWith("/art/rav-")
 
 /** with Hebrew's own marks, for typewritten ones: תשס״ה for תשס"ה, and פרק ג׳ for פרק ג' */
 fun typeset(text: CharSequence) = text.replace(Regex("(?<=[א-ת])\"(?=[א-ת])"), "״").replace(Regex("(?<=[א-ת])'(?![א-ת])"), "׳")

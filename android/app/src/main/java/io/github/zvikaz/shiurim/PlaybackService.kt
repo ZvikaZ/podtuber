@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
  */
 @UnstableApi
 class PlaybackService : MediaLibraryService() {
-    private companion object {
+    companion object {
         const val SAVE_EVERY = 10_000L
         const val RECENT_ROOT = "recent"  // the root the system asks for to offer resuming, after a restart
         // in the phone's player, the car's and the notification: back a little, to hear again what was missed
@@ -58,7 +58,7 @@ class PlaybackService : MediaLibraryService() {
         const val FORWARD = "forward"
         const val NEXT = "next"
         const val PREVIOUS = "previous"  // the lesson before (the queue has only those after the one it began with)
-        const val SPEED = "speed"  // the player's speed, to the next one of SPEEDS
+        const val SPEED = "speed"  // the player's speed, to the one given (a float, by this name) or the next one of SPEEDS
         const val SUBSCRIBE = "subscribe"  // a series (or the playing lesson's), to a podcast app
         const val HEARD = "heard"  // a lesson, a series, or the playing lesson
         const val UNHEARD = "unheard"  // undo a lesson or series' heard mark
@@ -212,10 +212,10 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /** the player's next speed (of SPEEDS), kept for next time */
-    private fun nextSpeed() {
+    /** the player's speed: the one asked for, if it's of SPEEDS, or the next of them; kept for next time */
+    private fun setSpeed(asked: Float) {
         val speed = player.playbackParameters.speed
-        val next = SPEEDS[(SPEEDS.indexOf(speedOf(speed)) + 1) % SPEEDS.size].first
+        val next = SPEEDS.find { it.first == asked }?.first ?: SPEEDS[(SPEEDS.indexOf(speedOf(speed)) + 1) % SPEEDS.size].first
         player.playbackParameters = PlaybackParameters(next)
         settings.edit().putFloat(SPEED, next).apply()
         session.setMediaButtonPreferences(buttons())
@@ -350,7 +350,7 @@ class PlaybackService : MediaLibraryService() {
                 FORWARD -> player.seekForward()
                 NEXT -> player.seekToNextMediaItem()
                 PREVIOUS -> previousLesson()
-                SPEED -> nextSpeed()
+                SPEED -> setSpeed(args.getFloat(SPEED, 0f))
                 SUBSCRIBE -> {
                     // a series or lesson in a list, or the lesson playing
                     val id = args.getString(MediaConstants.EXTRA_KEY_MEDIA_ID) ?: player.currentMediaItem?.mediaId
@@ -495,6 +495,7 @@ class PlaybackService : MediaLibraryService() {
             extras.putDouble(MediaConstants.EXTRAS_KEY_COMPLETION_PERCENTAGE, progress.fraction)
         }
         if (node.about.isNotEmpty()) extras.putString(ABOUT, node.about)
+        node.face?.let { extras.putString(FACE, artwork(it).toString()) }
         val commands = buildList {
             if (node.series != null) add(SUBSCRIBE)
             if (node.id.startsWith("lesson/") || node.id.startsWith("series/"))

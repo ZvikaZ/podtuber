@@ -14,7 +14,10 @@ import java.net.URL
  * What the site publishes for the app (podtuber/index_page.py's write_catalog): the rabbis, their series and the
  * newest lessons; and a series' lessons, in a file of its own.
  */
-data class Rav(val name: String, val seriesCount: Int, val image: String?)
+data class Rav(
+    val name: String, val seriesCount: Int, val image: String?,
+    val face: String? = null,  // his small image, for the mini player
+)
 
 data class Series(
     val id: String, val name: String, val rav: String, val group: String, val order: Int, val lessons: Int,
@@ -56,7 +59,8 @@ class Catalog(
             val groups = json.getJSONObject("groups").let { groups -> groups.keys().asSequence().associateWith { groups.getString(it) } }
             return Catalog(
                 ravs = json.getJSONArray("ravs").objects().map {
-                    Rav(it.getString("name"), it.getInt("series"), it.optStringOrNull("image"))
+                    Rav(it.getString("name"), it.getInt("series"), it.optStringOrNull("image"),
+                        it.optStringOrNull("face"))
                 },
                 series = json.getJSONArray("series").objects().map {
                     Series(it.getString("id"), it.getString("name"), it.getString("rav"), it.getString("group"),

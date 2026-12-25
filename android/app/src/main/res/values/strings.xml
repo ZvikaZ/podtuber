@@ -10,6 +10,9 @@
     <string name="back_10">10 שניות אחורה</string>
     <string name="forward_30">30 שניות קדימה</string>
     <string name="speed">מהירות %.1f×</string>
+    <string name="speed_choice">מהירות</string>
+    <string name="more">פעולות נוספות</string>
+    <string name="lesson_number">שיעור %d</string>
     <string name="previous_lesson">השיעור הקודם</string>
     <string name="next_lesson">השיעור הבא</string>
     <string name="mark_heard">סימון כנשמע</string>
@@ -26,5 +29,4 @@
     <string name="play">ניגון</string>
     <string name="pause">השהיה</string>
     <string name="share">שיתוף</string>
-    <string name="subscribe_short">הוספה לפודקאסטים</string>
 </resources>

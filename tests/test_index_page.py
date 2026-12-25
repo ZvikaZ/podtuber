@@ -29,7 +29,7 @@ class RabbiSummaryTest(unittest.TestCase):
         self.assertIn('data-name="הרב א"', cards)
         self.assertIn('data-series="2"', cards)
         self.assertIn('data-lessons="3"', cards)
-        self.assertIn('2 סדרות · 3 שיעורים', cards)
+        self.assertIn('2 סדרות, 3 שיעורים', cards)
         self.assertIn('סדרה אחת', rav_cards([('הרב א', 1, 3, None)], TEXTS['he']))
 
 
@@ -51,15 +51,15 @@ class PrivacyPolicyTest(unittest.TestCase):
 
 
 class LessonOriginTest(unittest.TestCase):
-    def test_a_lessons_line_names_the_site_its_from(self):
-        self.assertEqual('הלכות שבת · הרב א · ערוץ מאיר', about('הלכות שבת', 'הרב א', 'ערוץ מאיר'))
-        self.assertEqual('הלכות שבת · הרב א', about('הלכות שבת', 'הרב א', ''))
+    def test_a_lessons_line_names_its_rav_and_series(self):
+        self.assertEqual('הרב א, הלכות שבת', about('הלכות שבת', 'הרב א'))
+        self.assertEqual('הלכות שבת', about('הלכות שבת', ''))
 
-    def test_the_newest_lessons_name_the_site_theyre_from(self):
+    def test_the_newest_lessons_name_their_rav_and_series(self):
         episode = SimpleNamespace(publication_date=datetime(2026, 10, 1, tzinfo=timezone.utc), original_title='שיעור',
                                   title='', media=SimpleNamespace(url='https://x/1.mp3', duration=None))
-        line, = new_lessons([(episode, 7, 'f', about('הלכות שבת', 'הרב א', 'ערוץ מאיר'))], TEXTS['he'])
-        self.assertEqual(['f/7', 'שיעור', 'הלכות שבת · הרב א · ערוץ מאיר'], line[:3])
+        line, = new_lessons([(episode, 7, 'f', about('הלכות שבת', 'הרב א'))], TEXTS['he'])
+        self.assertEqual(['f/7', 'שיעור', 'הרב א, הלכות שבת'], line[:3])
         self.assertEqual('https://x/1.mp3', line[-1])
 
 
@@ -94,8 +94,8 @@ class WrittenPageTest(unittest.TestCase):
 
     def test_a_series_has_all_thats_shown_of_it(self):
         series, = self.series(self.write(name='אורות · תשס"ה')[0])
-        self.assertEqual(('אורות', 'תשס"ה', 'שיעור אחד', ['40 דקות'], 'חסרים 2 שיעורים'),
-                         tuple(series[key] for key in ('title', 'year', 'count', 'facts', 'missing')))
+        self.assertEqual(('אורות', 'תשס"ה', 'שיעור אחד', '40 דקות', 'חסרים 2 שיעורים'),
+                         tuple(series[key] for key in ('title', 'year', 'count', 'length', 'missing')))
         self.assertEqual('pcast://example.com/f.rss', series['open'])
 
     def test_a_name_cant_end_the_pages_script(self):

@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- the site's colors (podtuber/page/style.css); its dark ones are in values-night -->
 <resources>
-    <color name="accent">#0F5450</color>
+    <color name="accent">#2F4A66</color>
     <color name="on_accent">#FFFFFF</color>
-    <color name="background">#EEF1F0</color>
+    <color name="background">#EEF1F5</color>
     <color name="surface">#FFFFFF</color>
-    <color name="raised">#E1E7E5</color>
-    <color name="text">#16211F</color>
-    <color name="muted">#51605C</color>
-    <color name="control">#6F7E7A</color>
-    <color name="icon_cloth">#0F5450</color>
+    <color name="raised">#DFE5EC</color>
+    <color name="text">#18222E</color>
+    <color name="muted">#51606F</color>
+    <color name="control">#6C7A89</color>
+    <color name="line">#D0D8E0</color>
+    <color name="progress">#3F73A6</color>
+    <color name="icon_cloth">#2F4A66</color>
 </resources>

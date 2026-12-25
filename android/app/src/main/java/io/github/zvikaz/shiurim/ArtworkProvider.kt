@@ -17,6 +17,7 @@ import java.net.URL
  */
 class ArtworkProvider : ContentProvider() {
     companion object {
+        private const val COVERS = "volumes"  // in the cache; another name, whenever the covers are redrawn
         private val PATH = Regex("[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
 
         fun uri(context: Context, path: String): Uri =
@@ -24,15 +25,16 @@ class ArtworkProvider : ContentProvider() {
     }
 
     override fun onCreate(): Boolean {
-        val old = File(context!!.cacheDir, "artwork")  // the covers as they were before they were redrawn
-        if (old.exists()) Thread { old.deleteRecursively() }.start()
+        // the covers as they were before they were redrawn (twice)
+        val old = listOf("artwork", "covers").map { File(context!!.cacheDir, it) }.filter { it.exists() }
+        if (old.isNotEmpty()) Thread { old.forEach { it.deleteRecursively() } }.start()
         return true
     }
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         val path = uri.path.orEmpty().removePrefix("/")
         if (!PATH.matches(path) || ".." in path) throw FileNotFoundException(path)
-        val file = cached(File(context!!.cacheDir, "covers/$path")) { out ->
+        val file = cached(File(context!!.cacheDir, "$COVERS/$path")) { out ->
             val connection = URL(BuildConfig.SITE_URL + path).openConnection() as HttpURLConnection
             connection.connectTimeout = 8000
             connection.readTimeout = 8000

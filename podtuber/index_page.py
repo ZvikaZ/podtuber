@@ -29,7 +29,7 @@ PRIVACY = 'privacy.html'  # the privacy policy (static/), which Google Play asks
 NEW_LESSONS = 12  # how many of the newest lessons the home screen shows
 ONGOING = timedelta(days=90)  # a series with a lesson this recent is still being added to
 # an open book, with sound waves over it, in the page's colors
-FAVICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0f5450"/><path d="M10 27c8-4 16-3 22 2 6-5 14-6 22-2v25c-8-4-16-3-22 2-6-5-14-6-22-2z" fill="#eef1f0"/><path d="M32 29v25" stroke="#0f5450" stroke-width="2.5"/><path d="M23 17q9-8 18 0M18 12q14-12 28 0" fill="none" stroke="#eef1f0" stroke-width="3.5" stroke-linecap="round"/></svg>'
+FAVICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#2f4a66"/><path d="M10 27c8-4 16-3 22 2 6-5 14-6 22-2v25c-8-4-16-3-22 2-6-5-14-6-22-2z" fill="#eef1f5"/><path d="M32 29v25" stroke="#2f4a66" stroke-width="2.5"/><path d="M23 17q9-8 18 0M18 12q14-12 28 0" fill="none" stroke="#eef1f5" stroke-width="3.5" stroke-linecap="round"/></svg>'
 # holidays in the order of the year (from Elul), for listing a rav's holiday podcasts
 HOLIDAYS = ['אלול', 'ראש השנה', 'יום כיפור', 'סוכות', 'חנוכה', 'עשרה בטבת', 'ט"ו בשבט', 'שובבים', 'פורים', 'פסח',
             'ספירת העומר', 'יום השואה', 'יום הזיכרון', 'יום העצמאות', 'ל"ג בעומר', 'יום ירושלים', 'שבועות', 'תשעה באב']
@@ -47,7 +47,7 @@ TEXTS = {
             '<h3>כאן</h3><p>נוגעים בשיעור, והוא מתנגן. שיתוף ופעולות נוספות נמצאים בכפתור שלוש הנקודות שלצידו.</p>'
             # how to install the app, and let Android Auto show it (one that isn't from Google Play); in the app (where
             # this page is its screen), without the download
-            '<h3>באנדרואיד וברכב</h3>'
+            '<div class="android"><h3>באנדרואיד וברכב</h3>'
             '<p>האפליקציה שומרת היכן עצרתם ומה כבר שמעתם, ופועלת גם ברכב, ב־Android Auto.</p>'
             '<div class="download"><a class="btn filled" href="{apk}" download>הורדת האפליקציה</a>'
             '<p class="note">פותחים את הקובץ שירד ומתקינים. אם הטלפון שואל, מאשרים התקנה ממקור זה.</p></div>'
@@ -56,7 +56,7 @@ TEXTS = {
             'ולוחצים 10 פעמים על <b>גרסה</b>, עד שמופיעה הודעה על מצב מפתחים.</li>'
             '<li class="sideload">באותו מסך: בתפריט <b>⋮</b> למעלה, <b>הגדרות מפתחים</b>, ומסמנים <b>מקורות לא ידועים</b>.</li>'
             '<li>ברכב, האפליקציה <b>שיעורים לדרך</b> מופיעה עם שאר האפליקציות. לא מופיעה? בהגדרות Android Auto, '
-            '<b>התאמה אישית של מרכז האפליקציות</b>, ומסמנים אותה.</li></ol></details>'
+            '<b>התאמה אישית של מרכז האפליקציות</b>, ומסמנים אותה.</li></ol></details></div>'
             '<h3>באפליקציית פודקאסטים</h3>'
             '<p>בעמוד של כל סדרה: <b>הוספה לאפליקציית פודקאסטים</b>, ושיעורים חדשים יגיעו אליה מעצמם. אנחנו ממליצים על '
             '<a href="{pocketcasts}">Pocket Casts</a>. האפליקציה לא נפתחה? בכפתור שלוש הנקודות: <b>העתקת כתובת '
@@ -99,6 +99,11 @@ TEXTS = {
             'listen': 'האזנה',
             'heard': 'נשמע',
             'started': 'באמצע',
+            'remaining': 'נותרו {count} דק׳',
+            'playing': 'מתנגן עכשיו',
+            'paused': 'מושהה',
+            'go_on': 'המשך · שיעור {number}',
+            'begin': 'התחלה · שיעור {number}',
             'mark_heard': 'סימון כנשמע',
             'mark_unheard': 'סימון כלא נשמע',
             'mark_series_heard': 'סימון הכול כנשמע',
@@ -124,8 +129,11 @@ TEXTS = {
             'all_series': 'כל הסדרות שנמצאו ({count})',
             'found': 'נמצאו {series} סדרות, {lessons} שיעורים',
             'more': 'ועוד {count} שיעורים. חיפוש מדויק יותר יצמצם אותם.',
-            'nothing': 'לא נמצאו סדרות או שיעורים. נסו מילה אחרת.',
-            'nothing_whole': 'לא נמצאו סדרות או שיעורים. נסו מילה אחרת, או בטלו את הסימון "מילים שלמות".',
+            'nothing': 'לא נמצא דבר עבור ״{query}״',
+            'nothing_try': 'נסו מילה אחרת.',
+            'nothing_whole': 'נסו מילה אחרת, או בטלו את הסימון ״מילים שלמות״.',
+            'nothing_rav': 'אפשר גם לחפש אצל כל הרבנים.',
+            'clear': 'ניקוי החיפוש',
             'loading': 'טוען שיעורים…',
             'load_failed': 'לא הצלחנו לטעון את השיעורים. בדקו את החיבור לאינטרנט.',
             'retry': 'ניסיון נוסף',
@@ -164,10 +172,8 @@ def write_index(podcasts, path, title, lang='he', base_url='', stale=None):
                       if episode.media and episode.media.duration)
         plain_name, year = split_year(name)
         years = getattr(podcast, 'years', '')
-        facts = [years] if years and years != year else []
-        if seconds:
-            facts.append(texts['hours'].format(count=round(seconds / 3600)) if seconds >= 5400
-                         else texts['minutes_total'].format(count=round(seconds / 60)))
+        length = '' if not seconds else texts['hours'].format(count=round(seconds / 3600)) if seconds >= 5400 \
+            else texts['minutes_total'].format(count=round(seconds / 60))
         missing = getattr(podcast, 'missing', 0)
         group, order = group_of(name)
         order = entry.get('order') or order  # a series' own place, as a book's in the Bible
@@ -175,7 +181,7 @@ def write_index(podcasts, path, title, lang='he', base_url='', stale=None):
         listed.append({
             'id': feed_id, 'name': name, 'title': plain_name, 'year': year, 'rav': rav, 'group': group, 'order': order,
             'updated': latest.isoformat(), 'size': len(episodes), 'count': texts['lessons_count'](len(episodes)),
-            'facts': facts, 'ongoing': now - latest < ONGOING, 'missing': texts['missing'](missing) if missing else '',
+            'years': years, 'length': length, 'ongoing': now - latest < ONGOING, 'missing': texts['missing'](missing) if missing else '',
             'origin': origin, 'search': f'{name} {rav} {source}', 'url': podcast.feed_url,
             'open': podcast_app_url(podcast.feed_url)})
         series.append([feed_id, name, rav, origin])
@@ -186,7 +192,7 @@ def write_index(podcasts, path, title, lang='he', base_url='', stale=None):
                         'art': (podcast.image or '').removeprefix(base_url)})
         lessons += [search_entry(len(series) - 1, episode, position, texts)
                     for position, episode in enumerate(episodes, 1)]
-        newest += [(episode, position, feed_id, about(name, rav, origin))
+        newest += [(episode, position, feed_id, about(name, rav))
                    for position, episode in enumerate(episodes, 1) if not getattr(episode, 'undated', False)][-3:]
         write_episodes(path.parent / EPISODES_DIR / f'{feed_id}.json', episodes, texts)
 
@@ -226,7 +232,7 @@ def write_index(podcasts, path, title, lang='he', base_url='', stale=None):
     presentation.make_site_images(path.parent, title, texts['tagline'], len(listed), len(ravs))
     (path.parent / 'manifest.webmanifest').write_text(json.dumps({
         'name': title, 'short_name': title, 'lang': lang, 'dir': texts['dir'], 'start_url': '.', 'display': 'standalone',
-        'background_color': '#eef1f0', 'theme_color': '#eef1f0',
+        'background_color': '#eef1f5', 'theme_color': '#eef1f5',
         'icons': [{'src': f'icon-{size}.png', 'sizes': f'{size}x{size}', 'type': 'image/png'} for size in (192, 512)],
     }, ensure_ascii=False), encoding='utf8')
 
@@ -237,17 +243,21 @@ def write_catalog(path, now, ravs, series, newest, texts, search):
     the newest lessons; a series' lessons are in its own file (lessons/<id>.json), as the page's are, and every lesson
     is in the page's search index (search). Paths of images are relative to the site.
     """
-    images = {}
+    images, faces = {}, {}
     for rav, series_count, lessons_count, portrait in ravs:  # without a portrait, the page shows a letter
         images[rav] = portrait or f'{presentation.ART_DIR}/rav-{hashlib.sha1(rav.encode()).hexdigest()[:8]}.png'
         if not portrait:
             presentation.make_avatar(path.parent / images[rav], rav)
+        # his small image, for the app's mini player
+        faces[rav] = f'{presentation.ART_DIR}/face-{hashlib.sha1(rav.encode()).hexdigest()[:8]}.jpg'
+        presentation.make_face(path.parent / faces[rav], rav, path.parent / portrait if portrait else None)
     path.write_text(json.dumps({
         'version': CATALOG_VERSION,
         'updated': now.isoformat(timespec='seconds'),
         'groups': texts['groups'],
         'search': search,  # the page's search index, of every lesson
-        'ravs': [{'name': rav, 'series': series_count, 'lessons': lessons_count, 'image': images[rav]}
+        'ravs': [{'name': rav, 'series': series_count, 'lessons': lessons_count, 'image': images[rav],
+                  'face': faces[rav]}
                  for rav, series_count, lessons_count, portrait in ravs],
         'series': series,
         'newest': [{'series': feed_id, 'position': position, 'title': episode.original_title or episode.title or '',
@@ -305,8 +315,8 @@ def rav_cards(ravs, texts):
             f'<span class="surname">{escape(rav.split()[-1])}</span>'
         series, lessons = texts['series_count'](series_count), texts['lessons_count'](lessons_count)
         cards.append(f'<li data-name="{escape(rav)}" data-key="rav {escape(rav)}" data-series="{series_count}" '
-                     f'data-lessons="{lessons_count}" data-cloth="{cloth}" data-counts="{series} · {lessons}">'
-                     f'<button type="button"><span class="portrait" style="--cloth:{cloth}">{picture}</span>'
+                     f'data-lessons="{lessons_count}" data-cloth="{cloth}" data-counts="{series}, {lessons}">'
+                     f'<button type="button" style="--cloth:{cloth}"><span class="portrait">{picture}</span>'
                      f'<span class="who">{escape(rav)}</span><span class="count"><span data-count="series">{series}</span>'
                      f'<span data-count="lessons">{lessons}</span></span></button></li>')
     return ''.join(cards)
@@ -326,9 +336,9 @@ def photo_credits(podcasts, texts):
             for rav, credit, url in sorted(credits)]
 
 
-def about(name, rav, origin):
-    """what a lesson's line says of where it's from: its series, rav, and the site it's from"""
-    return ' · '.join(part for part in (name, rav, origin) if part)
+def about(name, rav):
+    """what a lesson's line says of where it's from: its rav and series"""
+    return ', '.join(part for part in (rav, name) if part)
 
 
 def new_lessons(newest, texts):

@@ -3,21 +3,20 @@
     uv run python tools/store_assets.py                  # icon-512.png and feature-graphic.png
     uv run python tools/store_assets.py a.png b.png ...  # store/screenshots/1.png, 2.png ... of these
 
-icon-512.png is the app's icon (as the site's, see presentation.make_site_images), feature-graphic.png is 1024x500.
+icon-512.png is the app's icon (as the site's, see presentation.make_icon), feature-graphic.png is 1024x500.
 The phone screenshots are taken of the app on a phone or emulator (adb exec-out screencap -p > a.png).
 """
 import sys
-import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from podtuber.presentation import _font, _visual, make_site_images  # noqa: E402
+from podtuber.presentation import INK, PAPER, TEXT, TITLE, _font, _visual, make_icon  # noqa: E402
 
 STORE = ROOT / 'store'
-CLOTH, PAPER, LIGHT = '#0f5450', '#eef1f0', '#d5e2df'
+LIGHT = '#cddbe8'
 
 
 def screenshot(raw, path):
@@ -40,19 +39,17 @@ def main():
         print('wrote', len(sys.argv) - 1, 'screenshots')
         return
     STORE.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory() as tmp:
-        make_site_images(Path(tmp), 'שיעורים לדרך', '', 0, 0)
-        icon = Image.open(Path(tmp) / 'icon-512.png').convert('RGB')
+    icon = make_icon(512)
     icon.save(STORE / 'icon-512.png', optimize=True)
 
-    image = Image.new('RGB', (1024, 500), CLOTH)
+    image = Image.new('RGB', (1024, 500), INK)
     image.paste(icon.resize((300, 300), Image.LANCZOS), (60, 100))
     draw = ImageDraw.Draw(image)
     right = 964  # Hebrew, aligned right
-    draw.text((right, 150), _visual('שיעורים לדרך'), font=_font('FrankRuhlLibre.ttf', 104), fill=PAPER, anchor='rm')
+    draw.text((right, 150), _visual('שיעורים לדרך'), font=_font(TITLE, 96), fill=PAPER, anchor='rm')
     for number, line in enumerate(('שיעורי תורה של רבנים רבים', 'בטלפון וברכב, ב־Android Auto')):
-        draw.text((right, 270 + number * 62), _visual(line), font=_font('Heebo.ttf', 44), fill=LIGHT, anchor='rm')
-    draw.text((right, 410), _visual('ממשיכים מאיפה שעצרתם'), font=_font('Heebo.ttf', 36), fill=PAPER, anchor='rm')
+        draw.text((right, 270 + number * 62), _visual(line), font=_font(TEXT, 42), fill=LIGHT, anchor='rm')
+    draw.text((right, 410), _visual('ממשיכים מאיפה שעצרתם'), font=_font(TEXT, 36), fill=PAPER, anchor='rm')
     image.save(STORE / 'feature-graphic.png', optimize=True)
     print('wrote', STORE / 'icon-512.png', STORE / 'feature-graphic.png')
 

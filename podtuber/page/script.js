@@ -26,7 +26,7 @@ const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => values[key
 // with Hebrew's own marks, for typewritten ones: תשס״ה for תשס"ה, and פרק ג׳ for פרק ג'
 const typeset = text => text.replace(/(?<=[א-ת])"(?=[א-ת])/g, '״').replace(/(?<=[א-ת])'(?![א-ת])/g, '׳');
 /** short facts in a line, which breaks only between them */
-const inLine = facts => typeset(facts.filter(Boolean).map(fact => fact.replaceAll(' ', '\u00a0')).join(' · '));
+const inLine = (facts, between = ' · ') => typeset(facts.filter(Boolean).map(fact => fact.replaceAll(' ', '\u00a0')).join(between));
 const number = value => Number(value).toLocaleString('en-US');  // 9,438
 let toastTimer;
 function toast(text, shown = 5000, action) {  // action: [its name, what it does], such as undoing
@@ -164,6 +164,7 @@ $('help-open').onclick = $('promo-open').onclick = openHelp;
 if (app) {
   // the app is here already: only how to have it in the car
   $('help').querySelectorAll('.download').forEach(step => step.remove());
+  if (app.platform === 'ios') $('help').querySelector('.android').remove();  // the iPhone's app (ios/)
   // installed from Google Play, Android Auto shows it as it is (fromPlay: of apps since it was added)
   if (app.fromPlay && app.fromPlay()) for (const step of $('help').querySelectorAll('.sideload')) step.remove();
 }
@@ -204,25 +205,56 @@ ${text}` : title, url.href);  // its share sheet
 
 // a lesson: "<series id>/<its number>"; {lesson, title, about, date, minutes, url, text, query}
 const stateOf = lesson => app ? app.state(lesson) : '';
-function decorateLesson(item) {  // whether it was heard, or begun (which only the app knows)
+const recentLessons = () => { try { return JSON.parse(app.recent()); } catch { return []; } };
+/** what's in the app's player: {lesson, playing}; of an app from before it told, nothing */
+function inPlayer() { try { return JSON.parse(app.current()) || {}; } catch { return {}; } }
+function decorateLesson(item, current = inPlayer()) {  // whether it was heard, or begun (which only the app knows)
   if (!app) return;
-  const state = stateOf(item.dataset.lesson);
+  const lesson = item.dataset.lesson, state = stateOf(lesson), now = current.lesson === lesson;
+  const percent = state === 'started' && app.progress ? app.progress(lesson) : 0;
   item.classList.toggle('heard', state === 'heard');
   item.classList.toggle('started', state === 'started');
+  item.classList.toggle('playing', now);
   const label = item.querySelector('.state');
   label.replaceChildren();
-  if (state === 'heard') label.append(icon('check'), ` ${TEXTS.heard}`);
-  if (state === 'started') label.append(TEXTS.started);
-  if (state && label.previousSibling) label.prepend(' · ');
+  if (now) label.append(current.playing ? TEXTS.playing : TEXTS.paused);
+  else if (state === 'heard') label.append(icon('check'), ` ${TEXTS.heard}`);
+  else if (state === 'started') label.append(remaining(item.dataset.minutes, percent) || TEXTS.started);
+  // what's left of it says its length too
+  const length = label.previousElementSibling;
+  if (length) length.hidden = !now && percent > 0 && !!item.dataset.minutes;
+  if (label.childNodes.length && item.dataset.facts && !(length?.hidden && !item.dataset.date)) label.prepend(' · ');
+  const bar = item.querySelector('.progress');
+  bar.hidden = !percent;
+  bar.firstChild.style.width = `${percent}%`;
+}
+/** "24 minutes left", of a lesson of that many minutes of which that percent was heard */
+function remaining(minutes, percent) {
+  return minutes && percent ? fill(TEXTS.remaining, {count: Math.max(1, Math.round(minutes * (100 - percent) / 100))}) : '';
+}
+/** the lesson of a series to go on from: the one heard last (or the next, if it was heard to its end); else the first not heard */
+function nextLesson(count, state, last) {
+  if (last) {
+    const position = state(last) === 'heard' ? last + 1 : last;
+    if (position <= count) return position;
+  }
+  for (let position = 1; position <= count; position++) if (state(position) !== 'heard') return position;
+  return 1;
 }
 function decorateAll() {
-  for (const item of document.querySelectorAll('main > :not([hidden]) .lesson')) decorateLesson(item);
+  const current = inPlayer();
+  for (const item of document.querySelectorAll('main > :not([hidden]) .lesson')) decorateLesson(item, current);
+  updateGo();
 }
+let updateGo = () => {};  // the series' "continue" button, of the series shown
+window.playerChanged = () => { decorateAll(); showContinue(); };  // called by the app, when another lesson plays, or it stops
 function setHeard(lesson, heard) {
   if (heard) app.markHeard(lesson); else app.markUnheard(lesson);
 }
 function lessonActions(data, place) {
   const heard = stateOf(data.lesson) === 'heard';
+  // of "continue"; or, from its series, one that's there (the one playing isn't shown in it)
+  const key = place === 'continue' ? data.key : app && recentLessons().find(key => key === data.lesson);
   openSheet(data.title, [
     app && {text: heard ? TEXTS.mark_unheard : TEXTS.mark_heard, icon: heard ? 'uncheck' : 'check', run() {
       setHeard(data.lesson, !heard);
@@ -231,8 +263,8 @@ function lessonActions(data, place) {
     }},
     {text: TEXTS.share, icon: 'share', run: () => shareLink(data.lesson, data.title)},
     place !== 'series' && {text: TEXTS.to_series, icon: 'list', go: `${location.pathname}${location.search}#${data.lesson}`},
-    place === 'continue' && {text: TEXTS.remove_continue, icon: 'close', run() {
-      app.removeFromContinue(data.key);
+    key && {text: TEXTS.remove_continue, icon: 'close', run() {
+      app.removeFromContinue(key);
       showContinue();
     }},
   ]);
@@ -241,6 +273,8 @@ function lessonActions(data, place) {
 function lessonRow(data, place) {
   const item = element('li', null, 'lesson');
   item.dataset.lesson = item.dataset.key = data.lesson;
+  item.dataset.minutes = data.minutes || '';
+  item.dataset.date = data.date || '';
   const plays = place === 'series' || place === 'continue';
   const play = element('a', null, 'play');
   if (data.url) play.href = data.url;
@@ -251,13 +285,14 @@ function lessonRow(data, place) {
   const body = element('div', null, 'body');
   const title = element('a', null, 'title');
   title.dir = 'auto';
-  if (data.number) title.append(element('span', data.number, 'num'));
+  if (data.number) title.append(element('span', `${data.number}. `, 'sr'));
   title.append(data.query ? highlighted(typeset(data.title), data.query) : typeset(data.title));
   if (plays) {  // one link, for whoever goes over the links
     if (data.url) title.href = data.url;
     title.target = '_blank';
     title.rel = 'noopener';
     title.dataset.play = data.lesson;
+    if (!data.url) title.removeAttribute('target');
     play.tabIndex = -1;
     play.setAttribute('aria-hidden', 'true');
   } else {
@@ -268,9 +303,11 @@ function lessonRow(data, place) {
   body.append(title);
   if (data.about) body.append(element('div', typeset(data.about), 'meta'));
   const meta = element('div', null, 'meta');
-  const facts = [data.date, data.minutes && fill(TEXTS.minutes, {count: data.minutes}), !data.url && TEXTS.no_audio];
-  const known = inLine(facts);
-  if (known) meta.append(known);
+  const length = data.minutes && fill(TEXTS.minutes, {count: data.minutes}).replace(' ', '\u00a0');
+  const facts = inLine([data.date, !data.url && TEXTS.no_audio]);
+  item.dataset.facts = facts || length || '';
+  if (facts) meta.append(facts);
+  if (length) meta.append(element('span', (facts ? ' · ' : '') + length));
   meta.append(element('span', null, 'state'));
   body.append(meta);
   if (data.excerpt) {  // found by its description: the part of it that matched
@@ -280,14 +317,13 @@ function lessonRow(data, place) {
     body.append(why);
   }
   if (data.text) body.append(descriptionButton(data.text));
-  if (data.percent) {
-    const bar = element('span', null, 'progress'), done = element('i');
-    done.style.width = `${data.percent}%`;
-    bar.append(done);
-    body.append(bar);
-  }
+  const bar = element('span', null, 'progress');
+  bar.append(element('i'));
+  bar.hidden = true;
+  body.append(bar);
   const more = button(`${TEXTS.more_actions}: ${data.title}`, 'icon-btn', () => lessonActions(data, place), 'more');
-  item.append(play, body, more);
+  item.append(place === 'series' ? element('span', data.number, 'num') : play, body, more);
+  if (place === 'series') item.firstChild.setAttribute('aria-hidden', 'true');
   decorateLesson(item);
   return item;
 }
@@ -330,27 +366,38 @@ function trouble(retry) {  // what's shown instead of lessons that couldn't be l
   return box;
 }
 
-function volumeRow(series, withRav, query) {
+/** a series in a list; again: under one of the same name, so it's named by its years */
+function volumeRow(series, {withRav = false, query = '', again = false} = {}) {
   const item = element('li', null, 'volume-row');
   item.dataset.key = series.id;
-  const tome = element('span', typeset(series.year), 'tome');
-  tome.style.setProperty('--cloth', clothOf(series.rav));
-  tome.setAttribute('aria-hidden', 'true');
-  const body = element('div', null, 'body');
+  const years = typeset(series.years || series.year), name = typeset(series.title);
   const title = element('a', null, 'title');
   title.dir = 'auto';
   title.href = `#${series.id}`;
   title.dataset.go = '';
-  const name = typeset(series.title);
-  title.append(query ? highlighted(name, query) : name);
-  if (series.year) title.append(element('span', ` · ${typeset(series.year)}`, 'sr'));  // (it's seen on the volume)
-  body.append(title);
-  if (withRav) body.append(element('div', series.rav, 'meta'));
-  const meta = element('div', inLine([series.count, ...series.facts]), 'meta');
-  if (series.ongoing) meta.append(' · ', element('span', TEXTS.ongoing, 'ongoing'));
-  body.append(meta);
-  item.append(tome, body, icon('into'));
+  if (again) {
+    item.classList.add('again');
+    title.append(element('span', `${name}, `, 'sr'), years);
+  } else title.append(query ? highlighted(name, query) : name);
+  item.append(title, element('span', again ? '' : years, 'years'));
+  if (withRav) {
+    item.classList.add('spined');
+    item.style.setProperty('--cloth', clothOf(series.rav));
+    item.append(element('div', series.rav, 'meta'));
+  }
+  item.append(element('div', inLine([series.count, series.length], ', '), 'meta'));
+  if (series.ongoing) item.append(element('div', TEXTS.ongoing, 'meta ongoing'));
   return item;
+}
+/** a rav's series by name, as an index: [initial letter, if it's the first of it (and there are many), series, again] each */
+function indexed(list) {
+  const letter = series => normalize(series.title).match(/[\p{L}\p{N}]/u)?.[0] || '';
+  const letters = list.length > 30 && list.every(series => !series.order);
+  return list.map((series, index) => {
+    const before = list[index - 1];
+    return [letters && letter(series) !== (before && letter(before)) ? letter(series).toUpperCase() : '', series,
+            !!before && before.title === series.title && !!(series.years || series.year)];
+  });
 }
 
 async function showSeries(series, position, current) {
@@ -361,16 +408,17 @@ async function showSeries(series, position, current) {
   heading.tabIndex = -1;
   heading.dir = 'auto';
   cover.append(heading);
-  if (series.year) cover.append(element('p', typeset(series.year), 'year'));
+  if (series.year) heading.append(' ', element('span', typeset(series.year), 'year'));
   cover.append(button(series.rav, 'by', () => go(address({rav: series.rav}))));
   const facts = element('div', null, 'facts');
-  facts.append(element('p', inLine([series.count, ...series.facts])),
-    element('p', inLine([series.origin && fill(TEXTS.from, {origin: series.origin}), series.ongoing && TEXTS.ongoing])));
+  const span = series.years !== series.year && series.years;
+  facts.append(element('p', inLine([series.count, series.length, span], ', ')),
+    element('p', inLine([series.origin && fill(TEXTS.from, {origin: series.origin}), series.ongoing && TEXTS.ongoing], ', ')));
   if (series.missing) facts.append(element('p', `${series.missing}: ${TEXTS.missing_title}`));
-  cover.append(facts);
   const inside = element('div', null, 'inside');
   const list = element('div', TEXTS.loading, 'waiting');
-  inside.append(list);
+  inside.append(facts, list);
+  updateGo = () => {};
   box.replaceChildren(cover, inside);
   let episodes;
   try { episodes = await loadEpisodes(series.id); }
@@ -379,7 +427,7 @@ async function showSeries(series, position, current) {
     return;
   }
   if (!current()) return;
-  const lessons = element('ul', null, 'plain lessons');
+  const lessons = element('ul', null, 'plain lessons numbered');
   lessons.append(...episodes.map((_, index) => {
     const row = lessonRow({...lessonData(series.id, episodes, index + 1), number: index + 1}, 'series');
     row.id = `${series.id}/${index + 1}`;
@@ -388,26 +436,31 @@ async function showSeries(series, position, current) {
 
   const appLinkOf = appLink(series.open, navigator.userAgent);
   const actions = element('div', null, 'actions');
-  const heardButton = button('', 'btn', () => markSeries(), 'check');
   const allHeard = () => episodes.every((_, index) => stateOf(`${series.id}/${index + 1}`) === 'heard');
-  function updateHeard() {
-    const heard = allHeard();
-    heardButton.replaceChildren(icon(heard ? 'uncheck' : 'check'), heard ? TEXTS.mark_series_unheard : TEXTS.mark_series_heard);
-  }
   function markSeries() {  // with an undo, as it's of many lessons at once
     const was = allHeard(), changed = episodes.map((_, index) => `${series.id}/${index + 1}`)
       .filter(lesson => (stateOf(lesson) === 'heard') === was);
-    const update = () => { decorateAll(); updateHeard(); showContinue(); };
+    const update = () => { decorateAll(); showContinue(); };
     if (was) app.markSeriesUnheard(series.id, episodes.length); else app.markSeriesHeard(series.id, episodes.length);
     update();
     toast(was ? TEXTS.series_unheard : TEXTS.series_heard, 8000,
           [TEXTS.undo, () => { for (const lesson of changed) setHeard(lesson, was); update(); }]);
   }
-  if (app) {
-    updateHeard();
-    actions.append(heardButton);
+  if (app) {  // on from where it was left (unless it's playing now)
+    let position;
+    const goOn = button('', 'btn filled', () => app.play(`${series.id}/${position}`));
+    updateGo = () => {
+      const last = recentLessons().find(key => key.slice(0, key.lastIndexOf('/')) === series.id);
+      const state = position => stateOf(`${series.id}/${position}`), now = inPlayer();
+      position = nextLesson(episodes.length, state, last && Number(last.slice(last.lastIndexOf('/') + 1)));
+      const begun = position > 1 || state(position) === 'started';
+      goOn.replaceChildren(icon('play'), fill(begun ? TEXTS.go_on : TEXTS.begin, {number: position}));
+      goOn.hidden = !!now.playing && now.lesson === `${series.id}/${position}`;
+    };
+    updateGo();
+    actions.append(goOn);
   } else {
-    const link = element('a', null, 'btn');
+    const link = element('a', null, 'btn filled');
     link.href = appLinkOf;
     link.append(icon('add'), TEXTS.open);
     link.addEventListener('click', event => openInApp(event, link));
@@ -415,8 +468,10 @@ async function showSeries(series, position, current) {
   }
   const shareSeries = () => shareLink(series.id, series.name,
     fill(TEXTS.share_text, {name: series.name, rav: series.rav, count: episodes.length}));
-  actions.append(button(TEXTS.share, 'btn', shareSeries, 'share'),
+  actions.append(button(TEXTS.share, 'icon-btn', shareSeries, 'share'),
     button(TEXTS.more_actions, 'icon-btn', () => openSheet(series.name, [
+      app && {text: allHeard() ? TEXTS.mark_series_unheard : TEXTS.mark_series_heard, icon: allHeard() ? 'uncheck' : 'check',
+              run: markSeries},
       app && {text: TEXTS.open, icon: 'add', href: appLinkOf, run: openInApp},
       {text: TEXTS.copy, icon: 'copy', run: () => copy(series.url, TEXTS.copied)},
     ]), 'more'));
@@ -490,7 +545,7 @@ ravSort.onchange = () => { store.set('rav-sort', ravSort.value); sortRavs(); };
 sortRavs();
 const sortSelect = $('sort');
 sortSelect.value = store.get('sort') || 'name';
-sortSelect.onchange = () => { store.set('sort', sortSelect.value); showBrowse(); };
+sortSelect.onchange = () => { store.set('sort', sortSelect.value); showBrowse(); sortSelect.focus(); };
 
 // by name; but series that have a place of their own (books of the Bible) by it
 function byName(a, b) {
@@ -507,6 +562,7 @@ function titleWithCount(title, count) {
   heading.append(element('span', number(count), 'of'));
   return heading;
 }
+const sortLabel = $('browse-sort');  // beside the first group's title
 function showBrowse() {
   const card = ravCard(rav), cover = $('browse-cover');
   cover.className = 'cover rav';
@@ -521,8 +577,16 @@ function showBrowse() {
     if (!members.length) continue;
     members = group === 'holiday' ? members.sort((a, b) => a.order - b.order) : sorted(members);
     const list = element('ul', null, 'plain series');
-    list.append(...members.map(series => volumeRow(series)));
-    groups.push(titleWithCount(label, members.length), list);
+    if (group !== 'holiday' && sortSelect.value === 'name')
+      for (const [initial, series, again] of indexed(members)) {
+        if (initial) list.append(element('li', initial, 'initial'));
+        list.append(volumeRow(series, {again}));
+      }
+    else list.append(...members.map(series => volumeRow(series)));
+    const head = element('div', null, 'group-head');
+    head.append(titleWithCount(label, members.length));
+    if (!groups.length) head.append(sortLabel);
+    groups.push(head, list);
   }
   $('groups').replaceChildren(...groups);
 }
@@ -544,24 +608,25 @@ $('search-open').onclick = () => { $('bar').classList.remove('titled'); input.fo
 wholeWords.onchange = () => typed();
 
 function foundRow([series, title, description, date, minutes, position, url], query) {
-  const [feedId, seriesName, rav, origin] = lessons.series[series];
+  const [feedId, seriesName, rav] = lessons.series[series];
   return lessonRow({lesson: `${feedId}/${position}`, title, date, minutes, url, query,
-                    about: [seriesName, rav, origin].filter(Boolean).join(' · '),
+                    about: [rav, seriesName].filter(Boolean).join(', '),
                     excerpt: description && !matcher(query)(title) ? excerpt(description, query) : ''}, 'found');
 }
 
 let continueShown = 3, continueTurn = 0;
 async function showContinue() {  // the series heard lately, each at the lesson to go on from
   if (!app) return;
-  let recent = [];
-  try { recent = JSON.parse(app.recent()); } catch {}
+  const recent = recentLessons();
+  // the one in the mini player isn't here too (unless all are shown, as it can be removed from here)
+  const shownBelow = data => continueShown !== Infinity && data.lesson === inPlayer().lesson;
   let kept = {};  // as they were last time, shown at once; and again when they're loaded, if they've changed since
   try { kept = JSON.parse(store.get('continue')) || {}; } catch {}
   const mine = ++continueTurn, loaded = {};
   const rowOf = data => {
     const series = byId[data.key.slice(0, data.key.lastIndexOf('/'))];
-    const row = lessonRow({...data, about: `${series.name} · ${series.rav.replaceAll(' ', '\u00a0')}`,
-                           percent: app.progress ? app.progress(data.lesson) : 0}, 'continue');
+    const row = lessonRow({...data, about: `${series.name}, ${series.rav.replaceAll(' ', '\u00a0')}`}, 'continue');
+    row.classList.add('spined');
     row.style.setProperty('--cloth', clothOf(series.rav));
     return row;
   };
@@ -581,13 +646,13 @@ async function showContinue() {  // the series heard lately, each at the lesson 
   };
   if (!$('continue-list').childElementCount) {
     const before = recent.map(key => Object.values(kept).find(data => data.key === key && byId[key.slice(0, key.lastIndexOf('/'))]))
-      .filter(Boolean);
+      .filter(data => data && !shownBelow(data));
     if (before.length) place(before, recent.length > continueShown);
   }
   const rows = [];
   let at = 0;
   for (; at < recent.length && rows.length < continueShown; at += 3)  // no more than are shown are loaded
-    rows.push(...(await Promise.all(recent.slice(at, at + 3).map(next))).filter(Boolean));
+    rows.push(...(await Promise.all(recent.slice(at, at + 3).map(next))).filter(data => data && !shownBelow(data)));
   if (mine !== continueTurn) return;  // asked for again meanwhile
   if (!rows.length && recent.length && $('continue-list').childElementCount && !navigator.onLine) return;
   place(rows, at < recent.length || rows.length > continueShown);
@@ -606,10 +671,10 @@ if (app) document.addEventListener('visibilitychange', () => {  // back from the
 });
 
 async function showResults(query, current) {
-  const matches = matcher(query), SHOWN = 5, LIMIT = 100;
+  const matches = matcher(query), SHOWN = 3, LIMIT = 100;
   const seriesFound = SERIES.filter(series => (!rav || series.rav === rav) && matches(series.search));
   const showFound = count => $('series-results').replaceChildren(...seriesFound.slice(0, count)
-    .map(series => volumeRow(series, true, query)));
+    .map(series => volumeRow(series, {withRav: true, query})));
   showFound(SHOWN);
   $('series-found').hidden = !seriesFound.length;
   $('series-found').firstElementChild.replaceWith(titleWithCount(TEXTS.found_series, seriesFound.length));
@@ -640,7 +705,14 @@ async function showResults(query, current) {
   if (seriesFound.length || all.length) {  // said, for whoever doesn't see them
     status.className = 'sr';
     status.textContent = fill(TEXTS.found, {series: seriesFound.length, lessons: all.length});
-  } else status.textContent = wholeWords.checked ? TEXTS.nothing_whole : TEXTS.nothing;
+  } else {
+    status.className = '';
+    const box = element('div', null, 'trouble');
+    box.append(element('h2', fill(TEXTS.nothing, {query})),
+      element('p', [wholeWords.checked ? TEXTS.nothing_whole : TEXTS.nothing_try, rav && TEXTS.nothing_rav].filter(Boolean).join(' ')),
+      button(TEXTS.clear, 'btn', () => $('clear').click()));
+    status.replaceChildren(box);
+  }
 }
 
 function typed() {  // a search is one new page in the history, however it's typed on

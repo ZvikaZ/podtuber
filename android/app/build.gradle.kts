@@ -13,7 +13,7 @@ android {
         applicationId = "io.github.zvikaz.shiurim"
         minSdk = 26
         targetSdk = 36  // Google Play's minimum for new apps and updates
-        versionCode = 9  // raised for every Google Play upload (7 was the first internal test)
+        versionCode = 10  // raised for every Google Play upload (7 was the first internal test)
         versionName = "1.0"
         // the site the app browses: its catalog.json, and a file per series of its lessons (see podtuber/index_page.py)
         // (-PsiteUrl=http://10.0.2.2:8765/ for an emulator to browse one served by tools/preview_site.py)

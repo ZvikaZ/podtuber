@@ -1,6 +1,7 @@
 package io.github.zvikaz.shiurim
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.res.ColorStateList
 import android.content.res.Configuration
@@ -15,6 +16,7 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
@@ -96,14 +98,25 @@ class NowPlayingActivity : Activity() {
             contentDescription = getString(R.string.close_player)
             setOnClickListener { finish() }
         }
-        artwork = cover()
-        title = label(if (wide) 22f else 26f, R.color.text, R.font.frank_ruhl_600, if (wide) 2 else 4).apply {
+        val more = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_more)
+            background = ripple()
+            contentDescription = getString(R.string.more)
+            setOnClickListener {
+                PopupMenu(this@NowPlayingActivity, this).apply {
+                    menu.add(R.string.subscribe)
+                    setOnMenuItemClickListener { command("subscribe"); true }
+                }.show()
+            }
+        }
+        artwork = cover().apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES }
+        title = label(if (wide) 22f else 26f, R.color.text, R.font.sans_600, if (wide) 2 else 4).apply {
             ViewCompat.setAccessibilityHeading(this, true)
         }
-        subtitle = label(17f, R.color.text, R.font.heebo_400, 2)
-        details = label(15f, R.color.muted, R.font.heebo_400, 1)
-        elapsed = label(15f, R.color.muted, R.font.heebo_400, 1)
-        duration = label(15f, R.color.muted, R.font.heebo_400, 1)
+        subtitle = label(17f, R.color.text, R.font.sans_400, 2).apply { visibility = View.GONE }  // (the cover says it)
+        details = label(15f, R.color.muted, R.font.sans_400, 1)
+        elapsed = label(15f, R.color.muted, R.font.sans_400, 1)
+        duration = label(15f, R.color.muted, R.font.sans_400, 1)
         for (time in listOf(elapsed, duration)) time.fontFeatureSettings = "tnum"
         duration.gravity = Gravity.END
         duration.textAlignment = View.TEXT_ALIGNMENT_VIEW_END
@@ -111,9 +124,8 @@ class NowPlayingActivity : Activity() {
             max = 1000
             keyProgressIncrement = 10
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            progressTintList = ColorStateList.valueOf(getColor(R.color.accent))
-            progressBackgroundTintList = ColorStateList.valueOf(getColor(R.color.control))
-            thumbTintList = ColorStateList.valueOf(getColor(R.color.accent))
+            progressDrawable = getDrawable(R.drawable.seek_track)
+            thumbTintList = ColorStateList.valueOf(getColor(R.color.progress))
             contentDescription = getString(R.string.position)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onStartTrackingTouch(seekBar: SeekBar) { seeking = true }
@@ -131,11 +143,15 @@ class NowPlayingActivity : Activity() {
             })
         }
         play = playButton(76) { controller?.let { if (it.isPlaying) it.pause() else it.play() } }
-        speed = label(17f, R.color.text, R.font.heebo_600, 1).apply {
+        speed = label(16f, R.color.text, R.font.sans_600, 1).apply {
             gravity = Gravity.CENTER
             textAlignment = View.TEXT_ALIGNMENT_CENTER
-            background = ripple()
-            asButton { command("speed") }
+            background = rounded(R.color.raised, 8)
+            foreground = ripple(borderless = false)
+            clipToOutline = true
+            minHeight = dp(48)
+            setPadding(dp(12), 0, dp(12), 0)
+            asButton { chooseSpeed() }
         }
         previous = toLesson(R.drawable.ic_previous, R.string.previous_lesson) { command("previous") }
         next = toLesson(R.drawable.ic_next, R.string.next_lesson) { controller?.seekToNextMediaItem() }
@@ -147,34 +163,33 @@ class NowPlayingActivity : Activity() {
             addView(skip(R.drawable.ic_skip_forward, "30", R.string.forward_30) { controller?.seekForward() }, weighted())
             addView(next, weighted())
         }
-        heard = label(14f, R.color.text, R.font.heebo_500, 2)
+        heard = label(14f, R.color.text, R.font.sans_500, 2)
         heardIcon = ImageView(this)
-        val actions = row(Gravity.TOP).apply {
+        val actions = row(Gravity.CENTER_VERTICAL).apply {
+            addView(speed, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { marginEnd = dp(8) })
             addView(action(heardIcon, R.drawable.ic_check, heard, R.string.mark_heard) { toggleHeard() }, columns())
-            addView(action(ImageView(context), R.drawable.ic_share, label(14f, R.color.text, R.font.heebo_500, 2), R.string.share) {
-                val id = controller?.currentMediaItem?.mediaId.orEmpty()
-                if (id.startsWith("lesson/")) share(this@NowPlayingActivity, title.text.toString(), lessonPage(id))
+            addView(action(ImageView(context), R.drawable.ic_share, label(14f, R.color.text, R.font.sans_500, 2), R.string.share) {
+                val lesson = controller?.currentMediaItem?.mediaId.orEmpty()
+                if (lesson.startsWith("lesson/")) share(this@NowPlayingActivity, title.text.toString(), lessonPage(lesson))
             }, columns())
-            addView(action(ImageView(context), R.drawable.ic_add, label(14f, R.color.text, R.font.heebo_500, 2),
-                R.string.subscribe_short) { command("subscribe") }, columns())
         }
 
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             clipChildren = false  // (the bar's dot, at its ends, is past the words' edge)
-            addView(title, fullWidth())
-            addView(subtitle, fullWidth(8))
-            addView(details, fullWidth(2))
+            addView(details, fullWidth())
+            addView(title, fullWidth(2))
+            addView(subtitle, fullWidth(4))
             // (the bar's own padding, taken back: it's as wide as the words)
             addView(seek, fullWidth(if (wide) 8 else 18).apply { marginStart = -dp(12); marginEnd = -dp(12) })
             addView(row(Gravity.CENTER_VERTICAL).apply {
                 addView(elapsed, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                addView(speed, LinearLayout.LayoutParams(dp(72), dp(48)))
                 addView(duration, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             }, fullWidth())
             addView(controls, fullWidth(if (wide) 0 else 6))
-            addView(actions, fullWidth(if (wide) 12 else 22).apply { marginStart = -dp(4); marginEnd = -dp(4) })
+            addView(actions, fullWidth(if (wide) 8 else 20))
         }
         val content = LinearLayout(this).apply {
             clipChildren = false
@@ -197,18 +212,40 @@ class NowPlayingActivity : Activity() {
             orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setBackgroundColor(getColor(R.color.background))
-            addView(close, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(12); topMargin = dp(4) })
+            if (!wide) addView(bar(close, more))
+            else addView(close, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(12); topMargin = dp(4) })
             addView(ScrollView(context).apply {
                 isFillViewport = true
                 addView(content)
             }, if (wide) LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
                 else LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            if (wide) addView(more, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12); topMargin = dp(4) })
             ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
                 val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
                 view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
                 WindowInsetsCompat.CONSUMED
             }
         }
+    }
+
+    /** the player's top: closing it, and at the other end what's seldom done */
+    private fun bar(close: View, more: View) = row(Gravity.CENTER_VERTICAL).apply {
+        setPadding(dp(12), dp(4), dp(12), 0)
+        addView(close, LinearLayout.LayoutParams(dp(48), dp(48)))
+        addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+        addView(more, LinearLayout.LayoutParams(dp(48), dp(48)))
+    }
+
+    private fun chooseSpeed() {
+        val speeds = PlaybackService.SPEEDS.map { it.first }.sorted()
+        val now = controller?.playbackParameters?.speed ?: return
+        AlertDialog.Builder(this).setTitle(R.string.speed_choice)
+            .setSingleChoiceItems(speeds.map(::speedText).toTypedArray(),
+                speeds.indices.minBy { kotlin.math.abs(speeds[it] - now) }) { dialog, chosen ->
+                controller?.sendCustomCommand(SessionCommand(PlaybackService.SPEED, Bundle.EMPTY),
+                    Bundle().apply { putFloat(PlaybackService.SPEED, speeds[chosen]) })
+                dialog.dismiss()
+            }.show().window?.decorView?.layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
 
     private fun row(gravity: Int) = LinearLayout(this).apply {
@@ -232,10 +269,10 @@ class NowPlayingActivity : Activity() {
     /** a jump back or forward: its arrow, with the seconds in it */
     private fun skip(icon: Int, seconds: String, description: Int, click: () -> Unit) = FrameLayout(this).apply {
         addView(ImageView(context).apply { setImageResource(icon) },
-            FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER))
-        addView(label(13f, R.color.text, R.font.heebo_600, 1).apply {
+            FrameLayout.LayoutParams(dp(50), dp(50), Gravity.CENTER))
+        addView(label(14f, R.color.text, R.font.sans_600, 1).apply {
             text = seconds
-            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f)  // (it's a part of the icon)
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)  // (it's a part of the icon)
             translationY = dp(1).toFloat()
             includeFontPadding = false
         }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
@@ -249,38 +286,42 @@ class NowPlayingActivity : Activity() {
         orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         gravity = if (wide) Gravity.CENTER else Gravity.CENTER_HORIZONTAL
-        minimumHeight = dp(if (wide) 48 else 72)
-        if (wide) setPadding(dp(8), dp(4), dp(8), dp(4)) else setPadding(dp(4), dp(12), dp(4), dp(10))
-        background = rounded(R.color.raised, 10)
-        foreground = ripple(borderless = false)
-        clipToOutline = true
+        minimumHeight = dp(if (wide) 48 else 56)
+        dp(4).let { setPadding(it, it, it, it) }
+        background = ripple(borderless = false)
         image.setImageResource(icon)
         name.setText(text)
         name.gravity = Gravity.CENTER
         name.textAlignment = View.TEXT_ALIGNMENT_CENTER
         addView(image, LinearLayout.LayoutParams(dp(24), dp(24)))
         addView(name, if (wide) LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            .apply { marginStart = dp(8) } else fullWidth(4))
+            .apply { marginStart = dp(8) } else fullWidth(3))
         asButton(click)
     }
 
     private fun update(player: Player) {
         val metadata = player.mediaMetadata
-        title.text = metadata.title?.let(::typeset) ?: getString(R.string.no_lesson)
+        val id = player.currentMediaItem?.mediaId.orEmpty()
+        title.text = metadata.title?.let { lessonTitle(id, it) } ?: getString(R.string.no_lesson)
         subtitle.text = about(metadata)
-        details.text = metadata.subtitle?.let(::typeset)?.takeIf { it != subtitle.text.toString() } ?: ""
+        artwork.contentDescription = subtitle.text
+        details.text = if (!id.startsWith("lesson/")) "" else listOf(
+            getString(R.string.lesson_number, Library.lessonParts(id).second), lessonDate(metadata.subtitle))
+            .filter { it.isNotEmpty() }.joinToString(" · ")
         play.setImageResource(if (player.isPlaying) R.drawable.ic_pause else R.drawable.ic_play_rtl)
         play.contentDescription = getString(if (player.isPlaying) R.string.pause else R.string.play)
-        speed.text = speedText(player.playbackParameters.speed)
+        speed.text = getString(R.string.speed_choice) + " " + speedText(player.playbackParameters.speed)
         speed.contentDescription = getString(R.string.speed, player.playbackParameters.speed)
-        val id = player.currentMediaItem?.mediaId.orEmpty()
         enable(previous, id.startsWith("lesson/") && Library.lessonParts(id).second > 1)
         enable(next, player.hasNextMediaItem())
         val isHeard = id.startsWith("lesson/") && positions.progress(Library.lessonKey(id))?.finished == true
         heard.text = getString(if (isHeard) R.string.mark_unheard else R.string.mark_heard)
         heardIcon.setImageResource(if (isHeard) R.drawable.ic_checked else R.drawable.ic_check)
         updateProgress(player)
-        artwork.load(metadata.artworkUri)
+        // the series and rav, unless the cover says them
+        artwork.load(metadata.artworkUri) { loaded ->
+            subtitle.visibility = if (loaded && coverNames(metadata.artworkUri?.path)) View.GONE else View.VISIBLE
+        }
     }
 
     private fun updateProgress(player: Player?) {

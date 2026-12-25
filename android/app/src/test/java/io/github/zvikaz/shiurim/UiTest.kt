@@ -50,4 +50,21 @@ class UiTest {
         assertEquals("ספר \"אורות\"", typeset("ספר \"אורות\""))
         assertEquals("צ'רצ׳יל".replace('׳', '\''), typeset("צ'רצ'יל"))
     }
+
+    @Test
+    fun aLessonsNumberAndDateAreToldOnce() {
+        assertEquals("אגרת תתמ״ד", lessonTitle("lesson/a/16", "16. אגרת תתמ\"ד"))
+        assertEquals("16. אגרת", lessonTitle("lesson/a/3", "16. אגרת"))  // a number of its own
+        assertEquals("א׳ חשון", lessonDate("א׳ חשון · 50 דק'"))
+        assertEquals("", lessonDate("50 דק'"))
+        assertEquals("", lessonDate(null))
+    }
+
+    @Test
+    fun onlyASeriesOwnCoverSaysItsName() {
+        assertEquals(true, coverNames("/art/bneidavid-423.jpg"))
+        assertEquals(false, coverNames("/art/rav-1a2b3c4d.png"))
+        assertEquals(false, coverNames("/yosef-kalner.jpg"))
+        assertEquals(false, coverNames(null))
+    }
 }

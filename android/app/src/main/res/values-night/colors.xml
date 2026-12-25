@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="accent">#8CCBC2</color>
-    <color name="on_accent">#0C2422</color>
-    <color name="background">#14201F</color>
-    <color name="surface">#1C2B29</color>
-    <color name="raised">#273836</color>
-    <color name="text">#E9EFED</color>
-    <color name="muted">#A6B5B1</color>
-    <color name="control">#718581</color>
+    <color name="accent">#D3DFEB</color>
+    <color name="on_accent">#18202A</color>
+    <color name="background">#18202A</color>
+    <color name="surface">#212B37</color>
+    <color name="raised">#2F3B4A</color>
+    <color name="text">#EDF1F5</color>
+    <color name="muted">#ADB9C6</color>
+    <color name="control">#7B8A9B</color>
+    <color name="line">#364453</color>
+    <color name="progress">#8BB6DE</color>
 </resources>

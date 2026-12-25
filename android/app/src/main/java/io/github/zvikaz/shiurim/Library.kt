@@ -26,6 +26,7 @@ data class Node(
     val url: String? = null,  // a lesson's audio
     val series: String? = null,  // a series', or a lesson's: which can be added to a podcast app
     val about: String = "",  // a lesson's series and rav, for the phone's player
+    val face: String? = null,  // its rav's small image, for the mini player
     val dismissible: Boolean = false,  // this copy is an entry in Continue, and can be removed from it
 )
 
@@ -213,12 +214,13 @@ class Library(private val source: Source, private val listening: Listening, priv
         val series = source.catalog().series(seriesId) ?: return emptyList()
         val lessons = source.lessons(seriesId)
         val progressOf = progressIn(seriesId, lessons.size)
+        val face = source.catalog().rav(series.rav)?.face
         return lessons.map { lesson ->
             // (a lesson whose date isn't known, such as one of files all uploaded at once, has none)
             val details = listOfNotNull(lesson.date.ifEmpty { null }, lesson.minutes?.let(labels.minutes)).joinToString(" · ")
             Node(lessonId(seriesId, lesson.position), "${lesson.position}. ${lesson.title}", details, art = art(series),
                 progress = progressOf(lesson.position, lesson.url), url = lesson.url,
-                series = seriesId, about = "${series.name} · ${series.rav}")
+                series = seriesId, about = "${series.name}, ${series.rav}", face = face)
         }
     }
 

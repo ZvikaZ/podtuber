@@ -10,13 +10,13 @@
 <meta property="og:description" content="%TAGLINE%">
 <meta property="og:image" content="%BASE%og.png">
 <meta property="og:url" content="%BASE%">
-<meta name="theme-color" content="#eef1f0" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#14201f" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#eef1f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#18202a" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%FAVICON%">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="preload" href="fonts/heebo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/frank_ruhl.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/sans-700.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 %STYLE%
 </style>
@@ -75,7 +75,7 @@
 <section id="browse" class="volume" hidden>
 <div class="cover" id="browse-cover"></div>
 <div class="inside">
-<label class="sort">%SORT% <select id="sort"><option value="name">%SORT_NAME%</option><option value="updated">%SORT_UPDATED%</option><option value="size">%SORT_SIZE%</option></select></label>
+<label class="sort" id="browse-sort">%SORT% <select id="sort"><option value="name">%SORT_NAME%</option><option value="updated">%SORT_UPDATED%</option><option value="size">%SORT_SIZE%</option></select></label>
 <div id="groups"></div>
 </div>
 </section>

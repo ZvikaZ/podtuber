@@ -108,9 +108,12 @@ def years_span(dates):
     return years[0] if len(years) == 1 else f'{years[0]}–{years[-1]}'
 
 
-# each rav's series are volumes in a cloth of his own (on the page, and in podcast apps); a new rav's is by his name
-CLOTHS = ['#1f4e5f', '#5e3342', '#2f5746', '#4a4468', '#6b4a1e', '#3b4b5c', '#5a5130', '#6a3b2c', '#28506b', '#46552f',
-          '#59405e', '#22574f']
+# each rav's series are volumes in a cloth of his own (on the page, and in podcast apps), all of one family of quiet
+# blues; a new rav's is by his name
+CLOTHS = ['#3e6079', '#41597a', '#466873', '#456a8c', '#53687b', '#36506e', '#2f5f74', '#4a5f86', '#3a6a80', '#5a6470',
+          '#3c4f63', '#4b6f82']
+INK, PAPER = '#2f4a66', '#eef1f5'  # the site's own color (its icon's), and what's written on it
+TITLE, TEXT = 'IBMPlexSansHebrew-Bold.ttf', 'IBMPlexSansHebrew-Medium.ttf'
 RAV_CLOTHS = {rav: CLOTHS[number % len(CLOTHS)] for number, rav in enumerate((
     'הרב אורי שרקי', 'הרב יוסף קלנר', 'הרב אליעזר קשתיאל', 'הרב מוטי פרנקו', 'הרב אלישע וישליצקי', 'הרב שלמה אבינר',
     'הרב אלי סדן', 'הרב אשר וייס', 'הרב אוהד תירוש', 'הרב יהושע צוקרמן', 'הרב אברהם שילר', 'הרב בני אייזנר',
@@ -145,12 +148,7 @@ def _font(name, size):
     from PIL import ImageFont
     # the basic layout, everywhere: the text is given in visual order (_visual), which Pillow with libraqm (as on
     # GitHub's runners) would reverse again
-    font = ImageFont.truetype(str(FONTS / name), size, layout_engine=ImageFont.Layout.BASIC)
-    try:
-        font.set_variation_by_name('Bold')
-    except Exception:
-        pass
-    return font
+    return ImageFont.truetype(str(FONTS / name), size, layout_engine=ImageFont.Layout.BASIC)
 
 
 def _visual(text):
@@ -177,13 +175,36 @@ def _wrap(draw, text, font, width):
     return lines + [line] if line else lines
 
 
+def _title_lines(draw, title, width):
+    """
+    a cover's title: its lines, and the size of their letters. In one line, if it's large enough in it; or else in as
+    few lines as it can be large in, of about one length (so a short name isn't broken for nothing)
+    """
+    def fitting(count, sizes):
+        for size in sizes:
+            font = _font(TITLE, size)
+            if len(_wrap(draw, title, font, width)) <= count and \
+                    all(draw.textlength(_visual(word), font=font) <= width for word in title.split()):
+                narrowest = width  # as narrow as it can be, without another line: so the lines are of about one length
+                lines = _wrap(draw, title, font, narrowest)
+                while narrowest > width / 3 and len(_wrap(draw, title, font, narrowest - 20)) == len(lines) and \
+                        all(draw.textlength(_visual(word), font=font) <= narrowest - 20 for word in title.split()):
+                    narrowest -= 20
+                    lines = _wrap(draw, title, font, narrowest)
+                return lines, size
+        return None
+    sizes = (190, 172, 156, 142, 128, 116, 104, 94, 84, 74, 64)
+    return (fitting(1, sizes[:6]) or fitting(2, sizes[:7]) or fitting(3, sizes[:8]) or fitting(4, sizes)
+            or (_wrap(draw, title, _font(TITLE, 56), width)[:6], 56))
+
+
 def make_artwork(path, name, rav, source, portrait=None):
     """
     A series' cover, a square: a volume in its rav's cloth, its spine at the right (as Hebrew books'), with the series'
     name, as large as fits in up to four lines, its year, and at the foot the rav's name, and his portrait if there's one
     """
     from PIL import Image, ImageDraw
-    size, spine, margin = ART_SIZE, 80, 76
+    size, spine, margin = ART_SIZE, 60, 76
     color = rav_color(rav)
     image = Image.new('RGB', (size, size), color)
     draw = ImageDraw.Draw(image)
@@ -191,28 +212,19 @@ def make_artwork(path, name, rav, source, portrait=None):
     right, foot = size - spine - 64, size - margin
     name = typeset(name)
     title, year = (name.rsplit(' · ', 1) + [''])[:2] if ' · ' in name else (name, '')
-    for font_size in (168, 148, 130, 112, 96, 84, 72, 62):
-        font = _font('FrankRuhlLibre.ttf', font_size)
-        lines = _wrap(draw, title, font, right - margin)
-        fits = all(draw.textlength(_visual(line), font=font) <= right - margin for line in lines)
-        if fits and len(lines) <= 4 and len(lines) * font_size * 1.12 <= 490:
-            break
-    y = margin
+    lines, font_size = _title_lines(draw, title, right - margin)
+    y = margin + font_size * .8  # by the lines' feet: by their tops, a line with a lamed would be lower
     for line in lines:
-        draw.text((right, y), _visual(line), font=font, fill='#ffffff', anchor='rt')
-        y += font_size * 1.12
+        draw.text((right, y), _visual(line), font=_font(TITLE, font_size), fill='#ffffff', anchor='rs')
+        y += font_size * 1.1
     if year:
-        draw.text((right, y + 26), _visual(year), font=_font('FrankRuhlLibre.ttf', 72), fill='#e4e8e7', anchor='rt')
+        draw.text((right, y - font_size * 1.1 + 100), _visual(year), font=_font(TEXT, 66), fill='#dbe4ee', anchor='rs')
     left = margin
     if portrait and Path(portrait).is_file():
-        face = Image.open(portrait).convert('RGB')
-        x, top, side = (round(part * face.width) for part in portrait_square(portrait))
-        side = min(side, face.width - x, face.height - top)
-        face = face.crop((x, top, x + side, top + side)).resize((230, 230), Image.LANCZOS)
-        image.paste(face, (left, foot - 230))
+        image.paste(_face(portrait, 230), (left, foot - 230))
         left += 230 + 40
-    for font_size in (76, 68, 60, 52):
-        font = _font('FrankRuhlLibre.ttf', font_size)
+    for font_size in (72, 64, 56, 48):
+        font = _font(TEXT, font_size)
         lines = _wrap(draw, rav, font, right - left)
         if len(lines) == 1:
             break
@@ -222,36 +234,89 @@ def make_artwork(path, name, rav, source, portrait=None):
     image.save(path, quality=86, optimize=True)
 
 
+def _face(portrait, side):
+    """the square of a portrait that's shown, of that side"""
+    from PIL import Image
+    face = Image.open(portrait).convert('RGB')
+    x, top, width = (round(part * face.width) for part in portrait_square(portrait))
+    width = min(width, face.width - x, face.height - top)
+    return face.crop((x, top, x + width, top + width)).resize((side, side), Image.LANCZOS)
+
+
+def make_face(path, rav, portrait=None, size=192):
+    """a rav as a small image (the app's mini player): his portrait, or his surname, beside his cloth as a spine"""
+    from PIL import Image, ImageDraw
+    spine, color = 24, rav_color(rav)
+    image = Image.new('RGB', (size, size), color)
+    if portrait and Path(portrait).is_file():
+        # of its middle, as the spine takes some of its width
+        image.paste(_face(portrait, size).crop((spine // 2, 0, size - spine // 2, size)), (0, 0))
+    else:
+        draw, surname = ImageDraw.Draw(image), _visual(rav.split()[-1])
+        draw.rectangle((size - spine, 0, size, size), fill=_shade(color, 0.72))
+        for font_size in (56, 48, 40, 34, 28):
+            if draw.textlength(surname, font=_font(TITLE, font_size)) <= size - spine - 16:
+                break
+        draw.text(((size - spine) / 2, size / 2), surname, font=_font(TITLE, font_size), fill='#ffffff', anchor='mm')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    image.save(path, quality=88, optimize=True)
+
+
 def make_avatar(path, rav, size=256):
     """a rav without a portrait, as the index page shows him: his surname's first letter, on his color"""
     from PIL import Image, ImageDraw
     image = Image.new('RGB', (size, size), rav_color(rav))
-    ImageDraw.Draw(image).text((size / 2, size / 2), rav.split()[-1][0], font=_font('Heebo.ttf', size // 2),
+    ImageDraw.Draw(image).text((size / 2, size / 2), rav.split()[-1][0], font=_font(TITLE, size // 2),
                                fill='#ffffff', anchor='mm')
     path.parent.mkdir(parents=True, exist_ok=True)
     image.save(path, optimize=True)
 
 
+def _curve(start, *points):
+    """a Bezier curve (an SVG path's C or Q), as points along it"""
+    points, steps = [start, *points], 40
+    for step in range(steps + 1):
+        left = points
+        while len(left) > 1:
+            left = [tuple(a + (b - a) * step / steps for a, b in zip(one, other)) for one, other in zip(left, left[1:])]
+        yield left[0]
+
+
+def make_icon(size):
+    """the site's icon, and the app's: an open book, with sound waves over it (as index_page.FAVICON, which it's drawn by)"""
+    from PIL import Image, ImageDraw
+    big = size * 4  # drawn larger, for smooth edges
+    k = big / 64
+    image = Image.new('RGB', (big, big), INK)
+    draw = ImageDraw.Draw(image)
+    book = [*_curve((10, 27), (18, 23), (26, 24), (32, 29)), *_curve((32, 29), (38, 24), (46, 23), (54, 27)),
+            *_curve((54, 52), (46, 48), (38, 49), (32, 54)), *_curve((32, 54), (26, 49), (18, 48), (10, 52))]
+    draw.polygon([(x * k, y * k) for x, y in book], fill=PAPER)
+    draw.line([(32 * k, 29 * k), (32 * k, 54 * k)], fill=INK, width=round(2.5 * k))
+    for wave in (_curve((23, 17), (32, 9), (41, 17)), _curve((18, 12), (32, 0), (46, 12))):
+        for x, y in _dense(list(wave)):
+            draw.ellipse([(x - 1.75) * k, (y - 1.75) * k, (x + 1.75) * k, (y + 1.75) * k], fill=PAPER)
+    return image.resize((size, size), Image.LANCZOS)
+
+
+def _dense(points):
+    """points close enough on a line for a round pen's marks to be one stroke"""
+    for (x, y), (to_x, to_y) in zip(points, points[1:]):
+        for part in range(12):
+            yield x + (to_x - x) * part / 12, y + (to_y - y) * part / 12
+    yield points[-1]
+
+
 def make_site_images(directory, title, tagline, podcasts, ravs):
     """the site's icons (for adding it to a phone's home screen) and its link preview image (for WhatsApp and the like)"""
     from PIL import Image, ImageDraw
-    cloth, paper = '#0f5450', '#eef1f0'
     for size in (180, 192, 512, 1024):  # 1024: the iPhone app's (ios/build.sh takes it from the site)
-        icon = Image.new('RGB', (size, size), cloth)
-        draw = ImageDraw.Draw(icon)
-        k = size / 64  # the favicon's book and sound waves, drawn at this size
-        draw.polygon([(10 * k, 27 * k), (21 * k, 25 * k), (32 * k, 29 * k), (43 * k, 25 * k), (54 * k, 27 * k),
-                      (54 * k, 52 * k), (43 * k, 50 * k), (32 * k, 54 * k), (21 * k, 50 * k), (10 * k, 52 * k)], fill=paper)
-        draw.line([(32 * k, 29 * k), (32 * k, 54 * k)], fill=cloth, width=max(1, round(2.5 * k)))
-        for radius, top in ((9, 13), (14, 7)):
-            draw.arc([(32 - radius) * k, top * k, (32 + radius) * k, (top + 2 * radius) * k], 200, 340, fill=paper,
-                     width=max(1, round(3.5 * k)))
-        icon.save(directory / f'icon-{size}.png', optimize=True)
-    image = Image.new('RGB', (1200, 630), cloth)
+        make_icon(size).save(directory / f'icon-{size}.png', optimize=True)
+    image = Image.new('RGB', (1200, 630), INK)
     draw = ImageDraw.Draw(image)
-    draw.text((600, 200), _visual(title), font=_font('FrankRuhlLibre.ttf', 120), fill=paper, anchor='mm')
-    for number, line in enumerate(_wrap(draw, tagline, _font('Heebo.ttf', 44), 1000)):
-        draw.text((600, 330 + number * 62), _visual(line), font=_font('Heebo.ttf', 44), fill='#d5e2df', anchor='mm')
-    draw.text((600, 530), _visual(f'{podcasts} סדרות · {ravs} רבנים'), font=_font('Heebo.ttf', 40), fill=paper,
+    draw.text((600, 200), _visual(title), font=_font(TITLE, 120), fill=PAPER, anchor='mm')
+    for number, line in enumerate(_wrap(draw, tagline, _font(TEXT, 44), 1000)):
+        draw.text((600, 330 + number * 62), _visual(line), font=_font(TEXT, 44), fill='#cddbe8', anchor='mm')
+    draw.text((600, 530), _visual(f'{podcasts} סדרות · {ravs} רבנים'), font=_font(TEXT, 40), fill=PAPER,
               anchor='mm')
     image.save(directory / 'og.png', optimize=True)
