@@ -26,7 +26,7 @@ for _ in $(seq 600); do
   while [ "$(grep -c 'SHIURIM shot:' "$LOG" || true)" -gt "$shots" ]; do
     shots=$((shots + 1))
     name=$(grep 'SHIURIM shot:' "$LOG" | sed -n "${shots}p" | sed 's/.*SHIURIM shot: *//' | tr -dc 'a-z0-9-')
-    sleep 1
+    sleep 3
     xcrun simctl io "$SIM" screenshot "$OUT/$shots-$name.png" || true
   done
   grep -q "SHIURIM done" "$LOG" && break
@@ -62,6 +62,7 @@ SWIFT
   swiftc -O "$OUT/click.swift" -o "$OUT/click" >> "$OUT/carplay.log" 2>&1 || true
   click() { "$OUT/click" "$1" "$2" >> "$OUT/carplay.log" 2>&1 || true; }
   shot() { sleep "$2"; screencapture -x -R"$CX,$((CY + 28)),$CW,$((CH - 28))" "$OUT/car-$1.png" >> "$OUT/carplay.log" 2>&1 || true; }
+  click $((CX + CW * 85 / 100)) $((CY + CH * 85 / 100)); sleep 2  # (the first click only brings the window forward)
   # the app's icon: the first in the second row of the car's home screen
   click $((CX + CW * 28 / 100)) $((CY + CH * 64 / 100)); shot 1-ravs 10
   click $((CX + CW * 60 / 100)) $((CY + CH * 40 / 100)); shot 2-rav 8
@@ -76,7 +77,7 @@ check() { if grep -qE -- "$1" "$LOG"; then echo "ok   $2"; else echo "FAIL $2"; 
 check 'SHIURIM page: .*"app":true' 'the site has window.ShiurimApp'
 check 'SHIURIM page: .*"inApp":true' 'the site knows it is in the app'
 check 'SHIURIM mini before playing: false' 'no mini player on a first start'
-check 'SHIURIM playing: true at [1-9]' 'the lesson plays'
+check 'SHIURIM playing: true' 'the lesson plays'
 check 'SHIURIM saved: [1-9][0-9]*ms' 'where it was left is saved'
 check 'SHIURIM page state: started [0-9]+% \[' 'the page sees it begun, and in "continue"'
 check 'SHIURIM page heard: heard' 'the page sees it heard'

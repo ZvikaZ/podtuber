@@ -138,7 +138,7 @@ final class SimulatorTest {
     @MainActor
     private func shot(_ name: String) async {
         log("shot", name)
-        await wait(4)  // the script takes the screenshot meanwhile
+        await wait(10)  // the script takes the screenshot meanwhile (its console reaches the script a few seconds late)
     }
 
     func run() {
@@ -164,7 +164,7 @@ final class SimulatorTest {
             } catch {
                 log("network error", error)
             }
-            await wait(10)  // (drawn a while after it has loaded)
+            await wait(20)  // (drawn a while after it has loaded)
             log("bridge installed", root?.site.shiurim?.installed ?? false)
             log("page", await js("JSON.stringify({title: document.title, app: !!window.ShiurimApp, inApp: document.documentElement.classList.contains('in-app'), url: location.href})") ?? "none")
             log("mini before playing", root?.view.subviews.contains { $0 is MiniPlayerView && !$0.isHidden } ?? false)
