@@ -1,0 +1,11 @@
+{
+  "appId": "io.github.zvikaz.shiurim",
+  "appName": "שיעורים לדרך",
+  "webDir": "build/www",
+  "backgroundColor": "#EEF1F0",
+  "server": {
+    "url": "https://zvikaz.github.io/podtuber/",
+    "errorPath": "offline.html"
+  },
+  "ios": { "path": "build/native" }
+}

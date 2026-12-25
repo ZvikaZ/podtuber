@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<!-- shown by the app when the site can't be reached (capacitor.config.json's server.errorPath) -->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>שיעורים לדרך</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+         gap: 12px; padding: 24px; box-sizing: border-box; text-align: center; background: #eef1f0; color: #16211f;
+         font: 17px -apple-system, sans-serif; }
+  h1 { font-size: 24px; margin: 0; }
+  p { margin: 0; color: #51605c; }
+  button { margin-top: 12px; padding: 12px 28px; border: 0; border-radius: 999px; background: #0f5450; color: #fff;
+           font: inherit; font-weight: 600; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #14201f; color: #e9efed; } p { color: #a6b5b1; } button { background: #8ccbc2; color: #0c2422; }
+  }
+</style>
+</head>
+<body>
+  <h1>אין חיבור לאתר</h1>
+  <p>השיעור שמתנגן ממשיך. לרשימת השיעורים צריך חיבור לאינטרנט.</p>
+  <button onclick="location.href = 'https://zvikaz.github.io/podtuber/'">לנסות שוב</button>
+</body>
+</html>

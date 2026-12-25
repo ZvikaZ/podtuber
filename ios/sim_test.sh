@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# The simulator build (bash ios/build.sh) on an iPhone simulator, in Hebrew: the app started with -shiurimTest (Debug
+# only: App/SceneDelegate.swift's SimulatorTest) plays a lesson from the live site as the page's "listen" does, and
+# logs each step as "SHIURIM <step>: <value>"; at each "SHIURIM shot: <name>" a screenshot is taken. Logs and
+# screenshots -> ios/build/test/.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+OUT="$HERE/build/test" ID=io.github.zvikaz.shiurim
+rm -rf "$OUT" && mkdir -p "$OUT"
+SIM=$(xcrun simctl list devices available -j | python3 -c '
+import json, sys
+d = json.load(sys.stdin)["devices"]
+ph = [(rt, x["name"], x["udid"]) for rt, l in d.items() if "iOS" in rt for x in l if x["name"].startswith("iPhone")]
+print(sorted(ph)[-1][2])')
+xcrun simctl boot "$SIM" || true
+xcrun simctl bootstatus "$SIM" -b
+# the screenshots as a store's: a set time, full bars
+xcrun simctl status_bar "$SIM" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularBars 4 --batteryState charged --batteryLevel 100 || true
+xcrun simctl install "$SIM" "$HERE/build/App.app"
+
+LOG="$OUT/run.log"
+xcrun simctl launch --console-pty "$SIM" $ID -AppleLanguages "(he)" -AppleLocale he_IL -shiurimTest > "$LOG" 2>&1 &
+shots=0
+# up to 5 minutes: a slow GitHub machine takes long for a first start
+for _ in $(seq 300); do
+  while [ "$(grep -c 'SHIURIM shot:' "$LOG" || true)" -gt "$shots" ]; do
+    shots=$((shots + 1))
+    name=$(grep 'SHIURIM shot:' "$LOG" | sed -n "${shots}p" | sed 's/.*SHIURIM shot: *//' | tr -dc 'a-z0-9-')
+    sleep 1
+    xcrun simctl io "$SIM" screenshot "$OUT/$shots-$name.png" || true
+  done
+  grep -q "SHIURIM done" "$LOG" && break
+  sleep 1
+done
+xcrun simctl terminate "$SIM" $ID || true
+
+grep -h "SHIURIM" "$LOG" || true
+fail=0
+check() { if grep -qE -- "$1" "$LOG"; then echo "ok   $2"; else echo "FAIL $2"; fail=1; fi; }
+check 'SHIURIM page: .*"app":true' 'the site has window.ShiurimApp'
+check 'SHIURIM page: .*"inApp":true' 'the site knows it is in the app'
+check 'SHIURIM mini before playing: false' 'no mini player on a first start'
+check 'SHIURIM playing: true at [1-9]' 'the lesson plays'
+check 'SHIURIM saved: [1-9][0-9]*ms' 'where it was left is saved'
+check 'SHIURIM page state: started [0-9]+% \[' 'the page sees it begun, and in "continue"'
+check 'SHIURIM page heard: heard' 'the page sees it heard'
+check 'SHIURIM done: 1' 'the test ended'
+if grep -h "SHIURIM ERROR\|SHIURIM js error" "$LOG"; then fail=1; fi
+ls "$OUT"/*.png 2>/dev/null || { echo "FAIL no screenshots"; fail=1; }
+exit $fail

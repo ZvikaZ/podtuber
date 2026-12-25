@@ -1,0 +1,3 @@
+node_modules/
+# the app's build: the generated Xcode project, the icon taken from the site, logs and screenshots
+build/

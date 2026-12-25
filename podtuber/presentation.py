@@ -236,7 +236,7 @@ def make_site_images(directory, title, tagline, podcasts, ravs):
     """the site's icons (for adding it to a phone's home screen) and its link preview image (for WhatsApp and the like)"""
     from PIL import Image, ImageDraw
     cloth, paper = '#0f5450', '#eef1f0'
-    for size in (180, 192, 512):
+    for size in (180, 192, 512, 1024):  # 1024: the iPhone app's (ios/build.sh takes it from the site)
         icon = Image.new('RGB', (size, size), cloth)
         draw = ImageDraw.Draw(icon)
         k = size / 64  # the favicon's book and sound waves, drawn at this size

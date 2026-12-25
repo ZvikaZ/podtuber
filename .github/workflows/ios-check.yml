@@ -1,0 +1,40 @@
+name: iPhone build check
+
+# The iPhone app (ios/): built for the simulator, then run on it in Hebrew, playing a lesson from the live site
+# (ios/sim_test.sh). Only when started by hand: Actions -> iPhone build check -> Run workflow. Needs no secrets.
+# The logs and screenshots are a workflow artifact.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-26-intel # ma-roim's experience: the arm64 ones (macos-26) were not available for hours
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the build number is the number of commits
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test configure.mjs on Capacitor's template
+        run: npm ci --prefix ios --no-audit --no-fund && npm --prefix ios test
+      - name: Build for the simulator
+        run: |
+          mkdir -p ios/build
+          bash ios/build.sh > ios/build/build.log 2>&1 || { grep -E "error:|warning: .*Swift" ios/build/build.log | head -60; tail -80 ios/build/build.log; exit 1; }
+          tail -5 ios/build/build.log
+      - name: Run it on the simulator
+        run: bash ios/sim_test.sh
+      - name: Keep the logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-check
+          path: |
+            ios/build/build.log
+            ios/build/test/
+          if-no-files-found: ignore
