@@ -25,6 +25,8 @@ def main():
     parser.add_argument('track', nargs='?', default='production')
     parser.add_argument('--notes', default='גרסה ראשונה בחנות.')
     parser.add_argument('--bundle', default=str(BUNDLE))
+    parser.add_argument('--status', default='draft', choices=['draft', 'completed'],
+                        help='completed: out to the track at once (as for internal testers), not a draft')
     args = parser.parse_args()
     api = edits()
     ids = dict(packageName=PACKAGE, editId=api.insert(packageName=PACKAGE, body={}).execute()['id'])
@@ -32,12 +34,12 @@ def main():
         args.bundle, mimetype='application/octet-stream', resumable=True)).execute()
     print('uploaded versionCode', bundle['versionCode'])
     api.tracks().update(**ids, track=args.track, body={'track': args.track, 'releases': [{
-        'versionCodes': [str(bundle['versionCode'])], 'status': 'draft',
+        'versionCodes': [str(bundle['versionCode'])], 'status': args.status,
         'releaseNotes': [{'language': LANGUAGE, 'text': args.notes}],
     }]}).execute()
     # once the app is live, Play sends API commits for review on their own (with any changes saved in Play Console)
     api.commit(**ids).execute()
-    print(f'a draft release on {args.track}, committed')
+    print(f'a {args.status} release on {args.track}, committed')
 
 
 if __name__ == '__main__':
