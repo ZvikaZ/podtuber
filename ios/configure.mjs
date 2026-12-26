@@ -124,7 +124,7 @@ export function configure(dir, icon) {
   need(path.join(app, 'SceneDelegate.swift'));
   for (const f of SWIFT) fs.copyFileSync(need(path.join(HERE, 'App', f)), path.join(app, f));
   fs.copyFileSync(need(path.join(HERE, 'PrivacyInfo.xcprivacy')), path.join(app, 'PrivacyInfo.xcprivacy'));
-  // CarPlay's entitlement: given to the simulator's build only (build.sh), until Apple grants it to the app
+  // CarPlay's entitlement (Apple granted CarPlay Audio): build.sh signs both the simulator's build and the App Store's with it
   fs.copyFileSync(need(path.join(HERE, 'CarPlay.entitlements')), path.join(app, 'CarPlay.entitlements'));
   for (const f of FONTS) fs.copyFileSync(need(path.join(HERE, 'fonts', f)), path.join(app, f));
   fs.copyFileSync(need(icon), need(path.join(app, 'Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png')));
