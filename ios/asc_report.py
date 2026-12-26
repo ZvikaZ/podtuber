@@ -1,0 +1,54 @@
+"""What Apple has for the app, read from the App Store Connect API (nothing is changed): the App ID's capabilities,
+its provisioning profiles and their entitlements, and the team's certificates. Run by ios-upload.yml before the
+build, so a signing failure (as "carplay-audio ... could not be included in profile") can be read in its log.
+
+    ASC_KEY_FILE=AuthKey_X.p8 ASC_KEY_ID=X ASC_ISSUER_ID=... \
+        uv run --with pyjwt --with cryptography python ios/asc_report.py [bundle id]
+"""
+import base64
+import json
+import os
+import re
+import sys
+import time
+import urllib.request
+
+import jwt
+
+BUNDLE = sys.argv[1] if len(sys.argv) > 1 else 'io.github.zvikaz.shiurim'
+API = 'https://api.appstoreconnect.apple.com/v1/'
+
+
+def get(path):
+    token = jwt.encode({'iss': os.environ['ASC_ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 600,
+                        'aud': 'appstoreconnect-v1'}, open(os.environ['ASC_KEY_FILE']).read(), algorithm='ES256',
+                       headers={'kid': os.environ['ASC_KEY_ID']})
+    request = urllib.request.Request(path if path.startswith('http') else API + path,
+                                     headers={'Authorization': 'Bearer ' + token})
+    with urllib.request.urlopen(request) as response:
+        return json.load(response)
+
+
+def main():
+    ids = get(f'bundleIds?filter[identifier]={BUNDLE}&include=bundleIdCapabilities,profiles&limit=5')
+    for b in ids['data']:
+        if b['attributes']['identifier'] != BUNDLE:
+            continue
+        print('App ID', b['attributes']['identifier'], b['attributes']['name'], b['attributes']['platform'])
+    for item in ids.get('included', []):
+        a = item['attributes']
+        if item['type'] == 'bundleIdCapabilities':
+            print('  capability', a.get('capabilityType'), json.dumps(a.get('settings') or [])[:300])
+        elif item['type'] == 'profiles':
+            content = base64.b64decode(a.get('profileContent') or '').decode('latin-1')
+            entitlements = re.search(r'<key>Entitlements</key>\s*<dict>(.*?)</dict>', content, re.S)
+            keys = re.findall(r'<key>([^<]+)</key>', entitlements.group(1)) if entitlements else []
+            print('  profile', a.get('name'), a.get('profileType'), a.get('profileState'), 'expires',
+                  a.get('expirationDate'), 'entitlements:', ', '.join(keys))
+    for c in get('certificates?limit=20')['data']:
+        a = c['attributes']
+        print('certificate', a.get('certificateType'), a.get('name'), 'expires', a.get('expirationDate'))
+
+
+if __name__ == '__main__':
+    main()
