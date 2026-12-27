@@ -15,7 +15,7 @@ import urllib.request
 
 import jwt
 
-BUNDLE = sys.argv[1] if len(sys.argv) > 1 else 'io.github.zvikaz.shiurim'
+BUNDLE = next((a for a in sys.argv[1:] if not a.startswith('--')), 'io.github.zvikaz.shiurim')
 API = 'https://api.appstoreconnect.apple.com/v1/'
 
 
@@ -48,7 +48,25 @@ def main():
     for c in get('certificates?limit=20')['data']:
         a = c['attributes']
         print('certificate', a.get('certificateType'), a.get('name'), 'expires', a.get('expirationDate'))
+    builds()
+
+
+def builds():
+    """The latest builds and their TestFlight states: processing, then (external) waiting for / in / passed beta review"""
+    apps = get(f'apps?filter[bundleId]={BUNDLE}')['data']
+    if not apps:
+        print('no app in App Store Connect for', BUNDLE)
+        return
+    found = get(f'builds?filter[app]={apps[0]["id"]}&sort=-uploadedDate&limit=5&include=buildBetaDetail,preReleaseVersion')
+    details = {i['id']: i['attributes'] for i in found.get('included', []) if i['type'] == 'buildBetaDetails'}
+    versions = {i['id']: i['attributes'] for i in found.get('included', []) if i['type'] == 'preReleaseVersions'}
+    for b in found['data']:
+        a, rel = b['attributes'], b['relationships']
+        beta = details.get((rel.get('buildBetaDetail', {}).get('data') or {}).get('id'), {})
+        version = versions.get((rel.get('preReleaseVersion', {}).get('data') or {}).get('id'), {}).get('version')
+        print(f"BUILD {version} ({a.get('version')}) uploaded {a.get('uploadedDate')} processing={a.get('processingState')}"
+              f" internal={beta.get('internalBuildState')} external={beta.get('externalBuildState')}")
 
 
 if __name__ == '__main__':
-    main()
+    builds() if '--builds' in sys.argv else main()

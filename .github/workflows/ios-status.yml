@@ -1,0 +1,26 @@
+name: iPhone TestFlight status
+
+# Read-only: the iPhone app's latest builds in App Store Connect and their TestFlight states (processing, beta review),
+# from Apple's API (ios/asc_report.py --builds). On Linux, as it builds nothing. Started by hand or by Claude.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: The builds' states
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          export ASC_KEY_FILE="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_FILE"
+          uv run --no-project --with pyjwt --with cryptography python ios/asc_report.py --builds
