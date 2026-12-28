@@ -3,7 +3,8 @@
     PLAY_SERVICE_ACCOUNT=path/to/service-account.json \
         uv run --with google-api-python-client --with google-auth python tools/play_upload.py [track] [--notes "..."]
 
-track: production (the default), beta, alpha or internal. The bundle is built, signed with the upload key, by
+track: production (the default), beta, alpha or internal. --version-code N releases a version already uploaded
+(e.g. internal testing's) on the track, without the bundle. The bundle is built, signed with the upload key, by
 
     SIGNING_PROPERTIES=path/to/keystore.properties android/gradlew -p android bundleRelease
 
@@ -25,16 +26,21 @@ def main():
     parser.add_argument('track', nargs='?', default='production')
     parser.add_argument('--notes', default='גרסה ראשונה בחנות.')
     parser.add_argument('--bundle', default=str(BUNDLE))
+    parser.add_argument('--version-code', type=int,
+                        help='release this versionCode, already uploaded (as from internal testing to production), not the bundle')
     parser.add_argument('--status', default='draft', choices=['draft', 'completed'],
                         help='completed: out to the track at once (as for internal testers), not a draft')
     args = parser.parse_args()
     api = edits()
     ids = dict(packageName=PACKAGE, editId=api.insert(packageName=PACKAGE, body={}).execute()['id'])
-    bundle = api.bundles().upload(**ids, media_body=MediaFileUpload(
-        args.bundle, mimetype='application/octet-stream', resumable=True)).execute()
-    print('uploaded versionCode', bundle['versionCode'])
+    if args.version_code:
+        code = args.version_code
+    else:
+        code = api.bundles().upload(**ids, media_body=MediaFileUpload(
+            args.bundle, mimetype='application/octet-stream', resumable=True)).execute()['versionCode']
+        print('uploaded versionCode', code)
     api.tracks().update(**ids, track=args.track, body={'track': args.track, 'releases': [{
-        'versionCodes': [str(bundle['versionCode'])], 'status': args.status,
+        'versionCodes': [str(code)], 'status': args.status,
         'releaseNotes': [{'language': LANGUAGE, 'text': args.notes}],
     }]}).execute()
     # once the app is live, Play sends API commits for review on their own (with any changes saved in Play Console)
