@@ -4,7 +4,8 @@
     uv run python tools/store_assets.py a.png b.png ...  # store/screenshots/1.png, 2.png ... of these
 
 icon-512.png is the app's icon (as the site's, see presentation.make_icon), feature-graphic.png is 1024x500.
-The phone screenshots are taken of the app on a phone or emulator (adb exec-out screencap -p > a.png).
+The phone screenshots are taken of the app on a phone or emulator (adb exec-out screencap -p > a.png); landscape
+ones are Android Auto's, taken with its Desktop Head Unit ("screenshot a.png" in its console; tools/android_auto_dhu.py).
 """
 import sys
 from pathlib import Path
@@ -23,6 +24,9 @@ def screenshot(raw, path):
     """a phone's screenshot (adb exec-out screencap -p) as Play takes it: without the status and navigation bars, and
     widened, with the page's background, to 9:16 (Play wants at most twice as long as wide)"""
     image = Image.open(raw).convert('RGB')
+    if image.width > image.height:  # a car's screen (Android Auto's head unit, 800x480): whole, twice as large
+        image.resize((image.width * 2, image.height * 2), Image.LANCZOS).save(path, optimize=True)
+        return
     scale = image.width / 1080
     image = image.crop((0, round(120 * scale), image.width, image.height - round(64 * scale)))
     width = max(image.width, round(image.height * 9 / 16))
