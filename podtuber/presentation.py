@@ -228,7 +228,8 @@ def _cloth(rav):
     from PIL import Image, ImageChops, ImageDraw
     color = rav_color(rav)
     rgb = tuple(int(color[i:i + 2], 16) for i in (1, 3, 5))
-    tile = Image.frombytes('L', (250, 250), random.Random(rav).randbytes(250 * 250)).point(lambda v: 128 + (v - 128) // 6)
+    tile = Image.frombytes('L', (250, 250), random.Random(rav).randbytes(250 * 250))
+    tile = tile.point(lambda v: 128 + (v - 128) // 24)  # faint: ±5
     weave = Image.new('L', (ART_SIZE, ART_SIZE))
     for x in range(0, ART_SIZE, 250):
         for y in range(0, ART_SIZE, 250):
