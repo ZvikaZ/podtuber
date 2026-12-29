@@ -175,61 +175,145 @@ def _wrap(draw, text, font, width):
     return lines + [line] if line else lines
 
 
-def _title_lines(draw, title, width):
+def _balanced(words, font, count):
+    """the words in that many lines, the longest of them as short as can be: (its width, the lines)"""
+    from itertools import combinations
+    best = None
+    for cuts in combinations(range(1, len(words)), count - 1):
+        lines = [' '.join(words[start:end]) for start, end in zip((0,) + cuts, cuts + (len(words),))]
+        widest = max(font.getlength(_visual(line)) for line in lines)
+        if best is None or widest < best[0]:
+            best = (widest, lines)
+    return best
+
+
+def _title_lines(title, width, height, sizes=range(156, 87, -4), leading=1.05):
     """
-    a cover's title: its lines, and the size of their letters. In one line, if it's large enough in it; or else in as
-    few lines as it can be large in, of about one length (so a short name isn't broken for nothing)
+    a cover's title: its lines, of about one length, and the size of their letters: the largest that fits the box, in
+    as few lines as it needs; but rather two lines, large, than one line in small letters
     """
-    def fitting(count, sizes):
+    words = title.split()
+
+    def fitting(counts, sizes):
         for size in sizes:
-            font = _font(TITLE, size)
-            if len(_wrap(draw, title, font, width)) <= count and \
-                    all(draw.textlength(_visual(word), font=font) <= width for word in title.split()):
-                narrowest = width  # as narrow as it can be, without another line: so the lines are of about one length
-                lines = _wrap(draw, title, font, narrowest)
-                while narrowest > width / 3 and len(_wrap(draw, title, font, narrowest - 20)) == len(lines) and \
-                        all(draw.textlength(_visual(word), font=font) <= narrowest - 20 for word in title.split()):
-                    narrowest -= 20
-                    lines = _wrap(draw, title, font, narrowest)
-                return lines, size
+            for count in counts:
+                if count <= len(words):
+                    widest, lines = _balanced(words, _font(TITLE, size), count)
+                    if widest <= width and size * leading * count <= height:
+                        return lines, size
         return None
-    sizes = (190, 172, 156, 142, 128, 116, 104, 94, 84, 74, 64)
-    return (fitting(1, sizes[:6]) or fitting(2, sizes[:7]) or fitting(3, sizes[:8]) or fitting(4, sizes)
-            or (_wrap(draw, title, _font(TITLE, 56), width)[:6], 56))
+
+    found = fitting((1, 2, 3, 4), sizes)
+    if found and len(found[0]) == 1 and found[1] < 110 and len(words) > 1:
+        found = fitting((2,), range(156, 103, -4)) or found
+    if found:
+        return found
+    from PIL import Image, ImageDraw  # too long even at the smallest size: as many lines as it takes (six at most)
+    return _wrap(ImageDraw.Draw(Image.new('L', (1, 1))), title, _font(TITLE, sizes[-1]), width)[:6], sizes[-1]
+
+
+def cover_parts(name):
+    """a series' name as its cover shows it: the title, what's in brackets at its end (a subtitle), and its year"""
+    name = typeset(name)
+    title, year = name.rsplit(' · ', 1) if ' · ' in name else (name, '')
+    bracketed = re.search(r'\s*(\([^()]*\))$', title)
+    if bracketed and bracketed.start() > 0:
+        return title[:bracketed.start()].strip(), bracketed.group(1), year
+    return title.strip(), '', year
+
+
+def _cloth(rav):
+    """a cover's cloth: the rav's color with a faint weave (the same for all his covers), and its spine, with depth"""
+    import random
+    from PIL import Image, ImageChops, ImageDraw
+    color = rav_color(rav)
+    rgb = tuple(int(color[i:i + 2], 16) for i in (1, 3, 5))
+    tile = Image.frombytes('L', (250, 250), random.Random(rav).randbytes(250 * 250)).point(lambda v: 128 + (v - 128) // 6)
+    weave = Image.new('L', (ART_SIZE, ART_SIZE))
+    for x in range(0, ART_SIZE, 250):
+        for y in range(0, ART_SIZE, 250):
+            weave.paste(tile, (x, y))
+    image = ImageChops.add(Image.new('RGB', (ART_SIZE, ART_SIZE), rgb), Image.merge('RGB', [weave] * 3), offset=-128)
+    draw = ImageDraw.Draw(image)
+    spine = tuple(int(c * .72) for c in rgb)
+    left = ART_SIZE - COVER_SPINE
+    draw.rectangle((left, 0, ART_SIZE, ART_SIZE), fill=spine)
+    for i in range(20):  # darker where it meets the cover
+        draw.line((left + i, 0, left + i, ART_SIZE), fill=tuple(int(c * (.82 + .18 * i / 20)) for c in spine))
+    draw.line((left - 2, 0, left - 2, ART_SIZE), fill=tuple(min(255, int(c * 1.12)) for c in rgb), width=2)
+    return image, rgb
+
+
+COVER_SPINE, COVER_MARGIN = 60, 64
 
 
 def make_artwork(path, name, rav, source, portrait=None):
     """
-    A series' cover, a square: a volume in its rav's cloth, its spine at the right (as Hebrew books'), with the series'
-    name, as large as fits in up to four lines, its year, and at the foot the rav's name, and his portrait if there's one
+    A series' cover, a square: a volume in its rav's cloth, its spine at the right (as Hebrew books'). Its title as
+    large as fits, with what's in brackets under it and its year; at the foot, the rav's portrait, large, and his name
+    beside it ('הרב' small, over his name, as large as fits in one line). A rav without a portrait: his name, under a
+    short rule
     """
-    from PIL import Image, ImageDraw
-    size, spine, margin = ART_SIZE, 60, 76
-    color = rav_color(rav)
-    image = Image.new('RGB', (size, size), color)
-    draw = ImageDraw.Draw(image)
-    draw.rectangle((size - spine, 0, size, size), fill=_shade(color, 0.72))
-    right, foot = size - spine - 64, size - margin
-    name = typeset(name)
-    title, year = (name.rsplit(' · ', 1) + [''])[:2] if ' · ' in name else (name, '')
-    lines, font_size = _title_lines(draw, title, right - margin)
-    y = margin + font_size * .8  # by the lines' feet: by their tops, a line with a lamed would be lower
+    from PIL import Image, ImageChops, ImageDraw, ImageEnhance
+    margin = COVER_MARGIN
+    right, foot = ART_SIZE - COVER_SPINE - margin, ART_SIZE - margin
+    image, rgb = _cloth(rav)
+    title, subtitle, year = cover_parts(name)
+    honorific, called = rav.split(' ', 1) if rav.startswith('הרב ') else ('', rav)
+    portrait = portrait if portrait and Path(portrait).is_file() else None
+    called_width = lambda size: _font(TITLE, size).getlength(_visual(called))
+    # the portrait: 470 square, or a little smaller (380 at least), so a long name still fits beside it in one line
+    side = int(max(380, min(470, right - margin - 36 - called_width(56))))
+    if portrait:
+        face = ImageEnhance.Color(_face(portrait, side)).enhance(.87)  # toned a little towards the cloth
+        face = Image.blend(face, ImageChops.multiply(face, Image.new('RGB', face.size, rgb)), .1)
+        mask = Image.new('L', (side * 3, side * 3), 0)
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, side * 3 - 1, side * 3 - 1), 84, fill=255)
+        image.paste(face, (margin, foot - side), mask.resize((side, side), Image.LANCZOS))
+    draw = ImageDraw.Draw(image, 'RGBA')
+    if portrait:
+        draw.rounded_rectangle((margin + 1, foot - side + 1, margin + side - 2, foot - 2), 27,
+                               outline=(255, 255, 255, 56), width=2)
+    # the rav's name in one line, as large as fits it (a short name larger), or else in two lines
+    name_left = margin + side + 36 if portrait else margin
+    size = 92
+    while size > 56 and called_width(size) > right - name_left:
+        size -= 4
+    lines = [called]
+    if called_width(size) > right - name_left and ' ' in called:
+        lines = _balanced(called.split(), _font(TITLE, size), 2)[1]
+    y = foot
+    for line in reversed(lines):
+        draw.text((right, y), _visual(line), font=_font(TITLE, size), fill='#ffffff', anchor='rs')
+        y -= size * 1.12
+    if honorific:
+        draw.text((right, y - 2), _visual(honorific), font=_font(TEXT, 50), fill=(255, 255, 255, 178), anchor='rs')
+        y -= 50
+    if portrait:
+        bottom = foot - side - 40
+    else:
+        draw.rectangle((right - 120, y - 40, right, y - 37), fill=(255, 255, 255, 89))
+        bottom = y - 80
+    # the title, its subtitle and year: centred in the height above
+    years = 90 if year else 0
+    lines, size = _title_lines(title, right - margin, bottom - margin - years - (80 if subtitle else 0))
+    sub_size = 0
+    if subtitle:
+        sub_size = max(40, min(64, int(size * .55)))
+        while _font(TEXT, sub_size).getlength(_visual(subtitle)) > right - margin and sub_size > 36:
+            sub_size -= 2
+    block = size * 1.05 * len(lines) + sub_size * 1.25 + years
+    y = margin + max(0, (bottom - margin - block) / 2) + size * .8
     for line in lines:
-        draw.text((right, y), _visual(line), font=_font(TITLE, font_size), fill='#ffffff', anchor='rs')
-        y += font_size * 1.1
-    if year:
-        draw.text((right, y - font_size * 1.1 + 100), _visual(year), font=_font(TEXT, 66), fill='#dbe4ee', anchor='rs')
-    left = margin
-    if portrait and Path(portrait).is_file():
-        image.paste(_face(portrait, 230), (left, foot - 230))
-        left += 230 + 40
-    for font_size in (72, 64, 56, 48):
-        font = _font(TEXT, font_size)
-        lines = _wrap(draw, rav, font, right - left)
-        if len(lines) == 1:
-            break
-    for number, line in enumerate(reversed(lines)):
-        draw.text((right, foot - number * font_size * 1.15), _visual(line), font=font, fill='#ffffff', anchor='rs')
+        draw.text((right, y), _visual(line), font=_font(TITLE, size), fill='#ffffff', anchor='rs')
+        y += size * 1.05
+    y -= size * 1.05
+    if subtitle:
+        y += sub_size * 1.25
+        draw.text((right, y), _visual(subtitle), font=_font(TEXT, sub_size), fill=(255, 255, 255, 217), anchor='rs')
+    if year:  # under the letters' tails
+        y += (sub_size or size) * .28 + 56
+        draw.text((right, y), _visual(year), font=_font(TEXT, 46), fill=(255, 255, 255, 191), anchor='rs')
     path.parent.mkdir(parents=True, exist_ok=True)
     image.save(path, quality=86, optimize=True)
 
