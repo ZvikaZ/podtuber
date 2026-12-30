@@ -161,14 +161,17 @@ function openSheet(title, actions) {
 }
 const openHelp = () => openDialog($('help'));
 $('help-open').onclick = $('promo-open').onclick = openHelp;
+// the app installed from the site's file, before it was on Google Play (fromPlay: of apps since it was added; the
+// iPhone's says true): it isn't updated, so it shows where the app is now. Only it needs Android Auto's unknown sources
+const sideloaded = !!app && !(app.fromPlay && app.fromPlay());
 if (app) {
   // the app is here already: only how to have it in the car
   $('help').querySelectorAll('.download').forEach(step => step.remove());
   $('help').querySelector('.android h3').textContent = TEXTS.in_car;
   if (app.platform === 'ios') $('help').querySelector('.android').remove();  // the iPhone's app (ios/)
-  // installed from Google Play, Android Auto shows it as it is (fromPlay: of apps since it was added)
-  if (app.fromPlay && app.fromPlay()) for (const step of $('help').querySelectorAll('.sideload')) step.remove();
 }
+$('moved').hidden = !sideloaded;
+if (!sideloaded) for (const step of $('help').querySelectorAll('.sideload')) step.remove();
 
 // opening a podcast app: Apple's (on an iPhone, an iPad or a Mac) by podcast://, as the Mac's fails to add a feed
 // by pcast://; any other by pcast:// (Pocket Casts, Podcast Addict...)

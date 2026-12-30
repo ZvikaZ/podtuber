@@ -92,6 +92,14 @@ class WrittenPageTest(unittest.TestCase):
         page, _ = self.write()
         self.assertNotRegex(page, r'%[A-Z_]{3,}%')
 
+    def test_the_app_is_installed_from_google_play_and_the_sites_old_app_is_sent_there(self):
+        page, _ = self.write()
+        play = 'https://play.google.com/store/apps/details?id=io.github.zvikaz.shiurim'
+        self.assertIn(f'<a class="btn filled" href="{play}">התקנה מ־Google Play</a>', page)
+        self.assertNotIn('shiurim.apk', page)
+        self.assertIn(f'<div class="moved" id="moved" hidden><p>האפליקציה עברה ל־Google Play', page)
+        self.assertIn(f'href="{play}">מעבר ל־Google Play</a>', page)
+
     def test_a_series_has_all_thats_shown_of_it(self):
         series, = self.series(self.write(name='אורות · תשס"ה')[0])
         self.assertEqual(('אורות', 'תשס"ה', 'שיעור אחד', '40 דקות', 'חסרים 2 שיעורים'),

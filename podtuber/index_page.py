@@ -23,6 +23,7 @@ CATALOG_VERSION = 1  # raised when the catalog changes in a way an installed app
 NEWEST_IN_CATALOG = 50
 APK = 'shiurim.apk'  # the app (android/), as built, published from static_dir
 PLAY_STORE = 'https://play.google.com/store/apps/details?id='
+PLAY_APP = PLAY_STORE + 'io.github.zvikaz.shiurim'  # the app on Google Play, where it's installed from
 POCKET_CASTS = PLAY_STORE + 'au.com.shiftyjelly.pocketcasts'
 ISSUES_URL = 'https://github.com/ZvikaZ/podtuber/issues'
 PRIVACY = 'privacy.html'  # the privacy policy (static/), which Google Play asks the app to link to
@@ -49,8 +50,7 @@ TEXTS = {
             # this page is its screen), without the download
             '<div class="android"><h3>באנדרואיד וברכב</h3>'
             '<p>האפליקציה שומרת היכן עצרתם ומה כבר שמעתם, ופועלת גם ברכב, ב־Android Auto.</p>'
-            '<div class="download"><a class="btn filled" href="{apk}" download>הורדת האפליקציה</a>'
-            '<p class="note">פותחים את הקובץ שירד ומתקינים. אם הטלפון שואל, מאשרים התקנה ממקור זה.</p></div>'
+            '<div class="download"><a class="btn filled" href="{play}">התקנה מ־Google Play</a></div>'
             '<details><summary>הפעלה ברכב</summary><ol>'
             '<li class="sideload">פותחים את ההגדרות של Android Auto (בהגדרות הטלפון, חיפוש: Android Auto), גוללים לסוף, '
             'ולוחצים 10 פעמים על <b>גרסה</b>, עד שמופיעה הודעה על מצב מפתחים.</li>'
@@ -63,6 +63,11 @@ TEXTS = {
             'הפודקאסט</b>, ובאפליקציה: הוספה לפי כתובת.</p>'),
         'promo': 'באנדרואיד, האפליקציה שלנו זוכרת היכן עצרתם, ופועלת גם ברכב.',
         'promo_open': 'להורדה',
+        # in the app installed from the site's file (before Google Play), which can't be updated over: Play offers
+        # only to uninstall it, and then to install
+        'moved': ('האפליקציה עברה ל־Google Play, ושם היא מתעדכנת. הגרסה הזו לא תקבל עוד עדכונים. בחנות לוחצים '
+                  '"הסרה" ואחר כך "התקנה". רשימת השיעורים ששמעתם לא תעבור לאפליקציה החדשה.'),
+        'moved_open': 'מעבר ל־Google Play',
         'back': 'חזרה', 'clear': 'ניקוי החיפוש', 'close': 'סגירה', 'to_top': 'לראש העמוד', 'show_all': 'הצגת הכול',
         'results': 'תוצאות החיפוש',
         'ravs_title': 'הרבנים',
@@ -211,9 +216,9 @@ def write_index(podcasts, path, title, lang='he', base_url='', stale=None):
     replacements = {
         'LANG': escape(lang), 'DIR': texts['dir'], 'TITLE': escape(title), 'BASE': escape(base_url),
         'FAVICON': FAVICON.replace('#', '%23').replace('"', "'"),
-        'HOWTO_BODY': texts['howto_body'].format(pocketcasts=POCKET_CASTS, apk=APK),
+        'HOWTO_BODY': texts['howto_body'].format(pocketcasts=POCKET_CASTS, play=PLAY_APP), 'PLAY': PLAY_APP,
         **{key.upper(): escape(texts[key]) for key in (
-            'tagline', 'skip', 'howto', 'promo', 'promo_open', 'back', 'clear', 'close', 'to_top', 'show_all', 'results', 'filter',
+            'tagline', 'skip', 'howto', 'promo', 'promo_open', 'moved', 'moved_open','back', 'clear', 'close', 'to_top', 'show_all', 'results', 'filter',
             'filter_label', 'whole_words', 'continue_title', 'ravs_title', 'all_ravs', 'rav_filter_label', 'rav_sort',
             'rav_sort_name', 'rav_sort_series', 'rav_sort_lessons', 'new_title', 'sort', 'sort_name', 'sort_updated',
             'sort_size')},
