@@ -96,6 +96,7 @@ class WrittenPageTest(unittest.TestCase):
         page, _ = self.write()
         play = 'https://play.google.com/store/apps/details?id=io.github.zvikaz.shiurim'
         self.assertIn(f'<a class="btn filled" href="{play}">התקנה מ־Google Play</a>', page)
+        self.assertIn(f'<a class="btn text" href="{play}">להתקנה מ־Google Play</a>', page)  # the home page's line
         self.assertNotIn('shiurim.apk', page)
         self.assertIn(f'<div class="moved" id="moved" hidden><p>האפליקציה עברה ל־Google Play', page)
         self.assertIn(f'href="{play}">מעבר ל־Google Play</a>', page)

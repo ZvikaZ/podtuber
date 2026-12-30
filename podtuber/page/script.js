@@ -160,7 +160,7 @@ function openSheet(title, actions) {
   openDialog($('sheet'));
 }
 const openHelp = () => openDialog($('help'));
-$('help-open').onclick = $('promo-open').onclick = openHelp;
+$('help-open').onclick = openHelp;
 // the app installed from the site's file, before it was on Google Play (fromPlay: of apps since it was added; the
 // iPhone's says true): it isn't updated, so it shows where the app is now. Only it needs Android Auto's unknown sources
 const sideloaded = !!app && !(app.fromPlay && app.fromPlay());

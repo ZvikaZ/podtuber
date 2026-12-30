@@ -62,7 +62,7 @@ TEXTS = {
             '<a href="{pocketcasts}">Pocket Casts</a>. האפליקציה לא נפתחה? בכפתור שלוש הנקודות: <b>העתקת כתובת '
             'הפודקאסט</b>, ובאפליקציה: הוספה לפי כתובת.</p>'),
         'promo': 'באנדרואיד, האפליקציה שלנו זוכרת היכן עצרתם, ופועלת גם ברכב.',
-        'promo_open': 'להורדה',
+        'promo_open': 'להתקנה מ־Google Play',
         # in the app installed from the site's file (before Google Play), which can't be updated over: Play offers
         # only to uninstall it, and then to install
         'moved': ('האפליקציה עברה ל־Google Play, ושם היא מתעדכנת. הגרסה הזו לא תקבל עוד עדכונים. בחנות לוחצים '
