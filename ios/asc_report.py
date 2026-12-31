@@ -82,8 +82,8 @@ def usage(build):
     except urllib.error.HTTPError as error:
         print('  usage: unavailable', error.code)
         return
-    keys = ('inviteCount', 'installCount', 'sessionCount', 'crashCount', 'feedbackCount')
-    print('  usage:', ', '.join(f'{key.removesuffix("Count")}s={sum(p.get("values", {}).get(key, 0) for p in points)}'
+    keys = ('invite', 'install', 'session', 'crash', 'feedback')
+    print('  usage:', ', '.join(f'{key}={sum(p.get("values", {}).get(key + "Count", 0) for p in points)}'
                                 for key in keys))
 
 
