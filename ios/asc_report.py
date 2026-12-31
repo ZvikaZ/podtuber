@@ -11,6 +11,7 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 
 import jwt
@@ -52,7 +53,10 @@ def main():
 
 
 def builds():
-    """The latest builds and their TestFlight states: processing, then (external) waiting for / in / passed beta review"""
+    """
+    The latest builds and their TestFlight states: processing, then (external) waiting for / in / passed beta review;
+    and Apple's counts of their use, and of the testers
+    """
     apps = get(f'apps?filter[bundleId]={BUNDLE}')['data']
     if not apps:
         print('no app in App Store Connect for', BUNDLE)
@@ -66,6 +70,36 @@ def builds():
         version = versions.get((rel.get('preReleaseVersion', {}).get('data') or {}).get('id'), {}).get('version')
         print(f"BUILD {version} ({a.get('version')}) uploaded {a.get('uploadedDate')} processing={a.get('processingState')}"
               f" internal={beta.get('internalBuildState')} external={beta.get('externalBuildState')}")
+        usage(b['id'])
+    testers(apps[0]['id'])
+
+
+def usage(build):
+    """Apple's own counts of a build's use in TestFlight: invites, installs, sessions, crashes, feedback"""
+    try:
+        points = [point for series in get(f'builds/{build}/metrics/betaBuildUsages')['data']
+                  for point in series.get('dataPoints', [])]
+    except urllib.error.HTTPError as error:
+        print('  usage: unavailable', error.code)
+        return
+    keys = ('inviteCount', 'installCount', 'sessionCount', 'crashCount', 'feedbackCount')
+    print('  usage:', ', '.join(f'{key.removesuffix("Count")}s={sum(p.get("values", {}).get(key, 0) for p in points)}'
+                                for key in keys))
+
+
+def testers(app):
+    """the app's TestFlight testers, by their state (invited, accepted, installed)"""
+    try:
+        found = get(f'betaTesters?filter[apps]={app}&limit=200')
+    except urllib.error.HTTPError as error:
+        print('TESTERS unavailable', error.code)
+        return
+    states = {}
+    for tester in found['data']:
+        state = tester['attributes'].get('state') or '?'
+        states[state] = states.get(state, 0) + 1
+    print('TESTERS', found.get('meta', {}).get('paging', {}).get('total', len(found['data'])),
+          ' '.join(f'{state}={count}' for state, count in sorted(states.items())))
 
 
 if __name__ == '__main__':
